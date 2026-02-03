@@ -45,7 +45,7 @@ services:
     environment:
       - POSTGRES_DB=tabletap
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=password
+      - POSTGRES_PASSWORD=CHANGE_ME_IN_PRODUCTION
     ports:
       - "5432:5432"
     volumes:
