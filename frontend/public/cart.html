@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" x-data="cartPageState()" x-init="initialiseCart()" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TableTap | Your Order</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Work Sans"', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                primary: '#f26c0d',
+                dark: '#221710',
+                light: '#f8f7f5',
+              },
+            },
+            boxShadow: {
+              panel: '0 20px 60px rgba(34, 23, 16, 0.12)',
+            },
+          },
+        },
+      };
+    </script>
+    <script>
+      const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:8000' : '';
+
+      function cartPageState() {
+        return {
+          cartStorageKey: 'tabletap_active_cart',
+          cartMetadataKey: 'tabletap_cart_metadata',
+          lastOrderStorageKey: 'tabletap_last_order',
+          defaultItemImageUrl: 'https://via.placeholder.com/600x400?text=TableTap',
+          cartItems: [],
+          cartItemCount: 0,
+          cartSubtotal: 0,
+          cartTaxRate: 0.1,
+          cartTax: 0,
+          cartTotal: 0,
+          restaurantName: 'TableTap Restaurant',
+          restaurantId: '',
+          tableId: '',
+          tableNumber: '',
+          menuReturnUrl: '/menu.html',
+          isLoading: false,
+          isSubmitting: false,
+          submissionError: '',
+
+          initialiseCart() {
+            this.isLoading = true;
+            this.loadCartFromStorage();
+            this.isLoading = false;
+          },
+
+          loadCartFromStorage() {
+            try {
+              const storedItems = JSON.parse(localStorage.getItem(this.cartStorageKey) ?? '[]');
+              if (Array.isArray(storedItems)) {
+                this.cartItems = storedItems.map((entry) => ({
+                  id: entry.id,
+                  name: entry.name,
+                  price: Number(entry.price) || 0,
+                  image_url: entry.image_url,
+                  quantity: entry.quantity ?? 1,
+                }));
+              }
+
+              const storedMetadata = JSON.parse(localStorage.getItem(this.cartMetadataKey) ?? '{}');
+              if (storedMetadata && typeof storedMetadata === 'object') {
+                this.restaurantId = storedMetadata.restaurantId ?? this.restaurantId;
+                this.restaurantName = storedMetadata.restaurantName ?? this.restaurantName;
+                this.tableId = storedMetadata.tableId ?? this.tableId;
+                this.tableNumber = storedMetadata.tableNumber ?? this.tableNumber;
+              }
+            } catch (error) {
+              console.warn('Unable to parse stored cart', error);
+              this.cartItems = [];
+            }
+
+            this.updateMenuReturnUrl();
+            this.persistCartMetadata();
+            this.updateTotals();
+          },
+
+          updateMenuReturnUrl() {
+            if (this.restaurantId) {
+              const params = new URLSearchParams({ restaurant: this.restaurantId });
+              if (this.tableId) {
+                params.set('table', this.tableId);
+              }
+              this.menuReturnUrl = `/menu.html?${params.toString()}`;
+            }
+          },
+
+          incrementItem(itemId) {
+            const target = this.cartItems.find((entry) => entry.id === itemId);
+            if (target) {
+              target.quantity += 1;
+              this.persistCart();
+            }
+          },
+
+          decrementItem(itemId) {
+            const target = this.cartItems.find((entry) => entry.id === itemId);
+            if (!target) {
+              return;
+            }
+            if (target.quantity > 1) {
+              target.quantity -= 1;
+              this.persistCart();
+            } else {
+              this.removeItem(itemId);
+            }
+          },
+
+          removeItem(itemId) {
+            this.cartItems = this.cartItems.filter((entry) => entry.id !== itemId);
+            this.persistCart();
+          },
+
+          clearCart() {
+            this.cartItems = [];
+            this.persistCart();
+          },
+
+          persistCart() {
+            this.cartItems = this.cartItems.filter((entry) => entry.quantity > 0);
+            localStorage.setItem(this.cartStorageKey, JSON.stringify(this.cartItems));
+            this.persistCartMetadata();
+            this.updateTotals();
+          },
+
+          persistCartMetadata() {
+            const metadata = {
+              restaurantId: this.restaurantId,
+              restaurantName: this.restaurantName,
+              tableId: this.tableId,
+              tableNumber: this.tableNumber,
+            };
+            localStorage.setItem(this.cartMetadataKey, JSON.stringify(metadata));
+          },
+
+          updateTotals() {
+            this.cartItemCount = this.cartItems.reduce((sum, entry) => sum + entry.quantity, 0);
+            this.cartSubtotal = this.cartItems.reduce((sum, entry) => sum + entry.price * entry.quantity, 0);
+            this.cartTax = this.cartSubtotal * this.cartTaxRate;
+            this.cartTotal = this.cartSubtotal + this.cartTax;
+          },
+
+          formatPrice(price) {
+            const value = Number(price) || 0;
+            return `$${value.toFixed(2)}`;
+          },
+
+          async submitOrder() {
+            if (this.isSubmitting || this.cartItems.length === 0) {
+              return;
+            }
+            if (!this.restaurantId || !this.tableId) {
+              this.submissionError = 'Missing table information. Return to the menu and scan a table QR code before submitting.';
+              return;
+            }
+
+            this.isSubmitting = true;
+            this.submissionError = '';
+
+            try {
+              const orderPayload = {
+                restaurant_id: this.restaurantId,
+                table_id: this.tableId,
+                items: this.cartItems.map((entry) => ({
+                  menu_item_id: entry.id,
+                  quantity: entry.quantity,
+                })),
+              };
+
+              const response = await fetch(`${API_BASE_URL}/api/orders`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(orderPayload),
+              });
+
+              if (!response.ok) {
+                throw new Error(`Order submission failed with status ${response.status}`);
+              }
+
+              const payload = await response.json();
+              const orderId = payload?.order_id;
+              if (!orderId) {
+                throw new Error('Order submission did not return an order ID.');
+              }
+
+              this.storeLastOrder(orderId, payload?.order_number ?? null, payload?.status ?? 'pending');
+              this.clearCart();
+
+              const statusParams = new URLSearchParams({ order_id: orderId });
+              if (this.restaurantId) {
+                statusParams.set('restaurant', this.restaurantId);
+              }
+              if (this.tableId) {
+                statusParams.set('table', this.tableId);
+              }
+              window.location.href = `/order-status.html?${statusParams.toString()}`;
+            } catch (error) {
+              console.error('Order submission failed', error);
+              this.submissionError = 'Unable to submit order right now. Please check your connection and try again.';
+            } finally {
+              this.isSubmitting = false;
+            }
+          },
+
+          storeLastOrder(orderId, orderNumber, status) {
+            const record = {
+              orderId,
+              orderNumber,
+              status,
+              restaurantId: this.restaurantId,
+              restaurantName: this.restaurantName,
+              tableId: this.tableId,
+              tableNumber: this.tableNumber,
+              storedAt: new Date().toISOString(),
+            };
+            localStorage.setItem(this.lastOrderStorageKey, JSON.stringify(record));
+          },
+        };
+      }
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <style>
+      body {
+        font-family: 'Work Sans', sans-serif;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-brand-light text-brand-dark">
+    <div class="absolute inset-x-0 top-0 -z-10 h-72 bg-gradient-to-b from-white to-transparent"></div>
+
+    <div class="mx-auto flex min-h-screen max-w-6xl flex-col px-6 pb-24">
+      <header class="flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-sm uppercase tracking-widest text-brand-dark/60">Order review</p>
+          <h1 class="mt-2 text-4xl font-semibold text-brand-dark" x-text="restaurantName"></h1>
+          <p class="mt-2 text-base text-brand-dark/70">
+            Table <span x-text="tableNumber || '—'"></span> · Items ready to confirm
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-sm text-brand-dark/70">
+          <a
+            :href="menuReturnUrl"
+            class="flex items-center gap-2 rounded-full bg-white px-5 py-2 font-semibold text-brand-dark/80 shadow transition hover:text-brand-primary"
+          >
+            <span class="material-symbols-outlined text-base">arrow_back</span>
+            Back to menu
+          </a>
+          <button
+            type="button"
+            class="flex items-center gap-2 rounded-full bg-white px-5 py-2 font-semibold text-brand-dark/80 shadow transition hover:text-brand-primary"
+            @click="clearCart()"
+            x-show="cartItems.length > 0"
+            x-transition
+          >
+            <span class="material-symbols-outlined text-base">delete_sweep</span>
+            Clear cart
+          </button>
+        </div>
+      </header>
+
+      <main class="grid flex-1 gap-10 lg:grid-cols-[1.4fr_0.6fr]">
+        <section class="space-y-4">
+          <template x-if="isLoading">
+            <div class="rounded-3xl bg-white p-6 shadow-panel">
+              <p class="text-sm text-brand-dark/70">Loading your selections…</p>
+            </div>
+          </template>
+
+          <template x-if="!isLoading && cartItems.length === 0">
+            <div class="rounded-3xl bg-white p-10 text-center shadow-panel">
+              <span class="material-symbols-outlined text-5xl text-brand-primary">shopping_bag</span>
+              <h2 class="mt-6 text-2xl font-semibold">Your cart is empty</h2>
+              <p class="mt-2 text-sm text-brand-dark/70">
+                Visit the menu to add dishes and drinks to this table’s order.
+              </p>
+              <a
+                :href="menuReturnUrl"
+                class="mt-6 inline-flex items-center gap-2 rounded-full bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow transition hover:brightness-105"
+              >
+                <span class="material-symbols-outlined text-base">restaurant_menu</span>
+                Browse menu
+              </a>
+            </div>
+          </template>
+
+          <template x-for="cartEntry in cartItems" :key="cartEntry.id">
+            <article class="rounded-3xl bg-white p-6 shadow-panel">
+              <div class="flex flex-col gap-6 sm:flex-row sm:items-center">
+                <div class="h-28 w-36 overflow-hidden rounded-2xl bg-brand-light">
+                  <img :src="cartEntry.image_url || defaultItemImageUrl" :alt="cartEntry.name" class="h-full w-full object-cover" />
+                </div>
+                <div class="flex-1 space-y-2">
+                  <div class="flex items-start justify-between gap-4">
+                    <div>
+                      <h3 class="text-xl font-semibold" x-text="cartEntry.name"></h3>
+                      <p class="text-sm text-brand-dark/60" x-text="formatPrice(cartEntry.price)"></p>
+                    </div>
+                    <button
+                      type="button"
+                      class="text-brand-dark/40 transition hover:text-red-500"
+                      @click="removeItem(cartEntry.id)"
+                    >
+                      <span class="material-symbols-outlined text-2xl">close</span>
+                    </button>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <div class="inline-flex items-center gap-3 rounded-full bg-brand-light px-3 py-2 text-sm font-semibold">
+                      <button
+                        type="button"
+                        class="text-brand-primary transition hover:text-brand-dark"
+                        @click="decrementItem(cartEntry.id)"
+                      >
+                        <span class="material-symbols-outlined text-base">remove</span>
+                      </button>
+                      <span x-text="cartEntry.quantity"></span>
+                      <button
+                        type="button"
+                        class="text-brand-primary transition hover:text-brand-dark"
+                        @click="incrementItem(cartEntry.id)"
+                      >
+                        <span class="material-symbols-outlined text-base">add</span>
+                      </button>
+                    </div>
+                    <p class="text-sm font-semibold" x-text="formatPrice(cartEntry.price * cartEntry.quantity)"></p>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </template>
+        </section>
+
+        <aside class="space-y-6">
+          <div class="rounded-3xl bg-white p-6 shadow-panel">
+            <h2 class="text-xl font-semibold text-brand-dark">Order summary</h2>
+            <div class="mt-4 space-y-3 text-sm text-brand-dark/70">
+              <div class="flex justify-between">
+                <span>Items</span>
+                <span x-text="cartItemCount + (cartItemCount === 1 ? ' item' : ' items')"></span>
+              </div>
+              <div class="flex justify-between">
+                <span>Subtotal</span>
+                <span x-text="formatPrice(cartSubtotal)"></span>
+              </div>
+              <div class="flex justify-between">
+                <span>Estimated tax (10%)</span>
+                <span x-text="formatPrice(cartTax)"></span>
+              </div>
+            </div>
+            <div class="mt-5 flex items-center justify-between border-t border-brand-light pt-4">
+              <span class="text-base font-semibold text-brand-dark">Total</span>
+              <span class="text-lg font-semibold text-brand-primary" x-text="formatPrice(cartTotal)"></span>
+            </div>
+            <p
+              x-show="submissionError"
+              x-text="submissionError"
+              class="mt-6 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700"
+            ></p>
+            <button
+              type="button"
+              class="mt-4 w-full rounded-full bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow transition hover:brightness-105"
+              :disabled="isSubmitting || cartItems.length === 0"
+              :class="{'opacity-60 cursor-not-allowed': cartItems.length === 0 || isSubmitting}"
+              @click="submitOrder"
+            >
+              <span x-show="!isSubmitting">Place order</span>
+              <span x-show="isSubmitting" class="inline-flex items-center gap-2">
+                <span class="material-symbols-outlined animate-spin text-base">progress_activity</span>
+                Submitting order…
+              </span>
+            </button>
+          </div>
+          <div class="rounded-3xl bg-white p-6 text-sm text-brand-dark/70 shadow-panel">
+            <h3 class="text-base font-semibold text-brand-dark">What happens next?</h3>
+            <ol class="mt-3 space-y-2 list-decimal pl-4">
+              <li>Review and adjust quantities above.</li>
+              <li>Return to the menu if you need to add more dishes.</li>
+              <li>When submission opens, you’ll send this list directly to the kitchen.</li>
+            </ol>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+  </body>
+</html>

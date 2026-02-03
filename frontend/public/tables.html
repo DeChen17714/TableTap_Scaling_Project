@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" x-data="tablesManagementState()" x-init="initialise()">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TableTap | QR Tables</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Work Sans"', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                primary: '#f26c0d',
+                dark: '#221710',
+                light: '#f8f7f5',
+                surface: '#fcfaf8',
+              },
+            },
+            boxShadow: {
+              panel: '0 22px 60px rgba(34, 23, 16, 0.16)',
+            },
+          },
+        },
+      };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <style>
+      body {
+        font-family: 'Work Sans', sans-serif;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-brand-light text-brand-dark">
+    <div class="absolute inset-x-0 top-0 -z-10 h-80 bg-gradient-to-b from-white to-transparent"></div>
+
+    <header class="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      <div class="flex items-center gap-3">
+        <span class="material-symbols-outlined text-3xl text-brand-primary">qr_code</span>
+        <div>
+          <p class="text-xl font-semibold text-brand-primary">QRs</p>
+          <p class="text-xs text-brand-dark/60">Generate, download, and test QR bundles</p>
+        </div>
+      </div>
+      <nav class="hidden items-center gap-6 text-sm font-semibold text-brand-dark/70 md:flex">
+        <a href="/dashboard.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Dashboard</a>
+        <a href="/orders.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Orders</a>
+        <a href="/table-status.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Table status</a>
+        <a href="/menu-management.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Menu</a>
+        <a href="/tables.html" class="inline-flex items-center justify-center rounded-full bg-brand-primary/10 px-4 py-2 text-center text-brand-primary">QRs</a>
+        <a href="/profile.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Profile</a>
+      </nav>
+      <div class="hidden items-center gap-4 md:flex">
+        <div class="text-right text-xs text-brand-dark/60">
+          <p class="text-sm font-semibold text-brand-dark" x-text="ownerProfile.name || 'Set up your profile'"></p>
+          <p x-text="ownerProfile.contact_email || ownerProfile.email || 'owner@restaurant.com'"></p>
+        </div>
+        <span class="material-symbols-outlined text-3xl text-brand-primary">account_circle</span>
+      </div>
+      <button
+        type="button"
+        class="md:hidden"
+        aria-label="Owner navigation"
+        @click="isMobileMenuOpen = !isMobileMenuOpen"
+      >
+        <span class="material-symbols-outlined text-3xl text-brand-primary">menu</span>
+      </button>
+    </header>
+
+    <div
+      x-show="isMobileMenuOpen"
+      x-transition
+      class="mx-auto mb-6 flex max-w-6xl flex-col gap-2 px-6 text-sm font-semibold text-brand-dark/80 md:hidden"
+    >
+      <a href="/dashboard.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Dashboard</a>
+      <a href="/orders.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Orders</a>
+      <a href="/table-status.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Table status</a>
+      <a href="/menu-management.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Menu</a>
+      <a href="/tables.html" class="rounded-full bg-brand-primary/10 px-4 py-2 text-brand-primary">QRs</a>
+      <a href="/profile.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Profile</a>
+    </div>
+
+    <main class="mx-auto max-w-6xl space-y-8 px-6 pb-16">
+      <section class="rounded-3xl bg-white p-8 shadow-panel">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p class="text-sm font-semibold uppercase tracking-widest text-brand-dark/60">QRs</p>
+            <h1 class="text-3xl font-semibold text-brand-dark">QRs</h1>
+            <p class="mt-2 text-sm text-brand-dark/60">
+              Choose how many tables you need and download the codes instantly. Test links open the live menu.
+            </p>
+          </div>
+          <form class="flex flex-col gap-3 rounded-3xl bg-brand-surface p-5 shadow" @submit.prevent="generateTables">
+            <label class="text-xs font-semibold uppercase tracking-widest text-brand-dark/60" for="table-count-input">
+              Number of tables
+            </label>
+            <input
+              id="table-count-input"
+              type="number"
+              min="1"
+              max="50"
+              x-model.number="tableRequestCount"
+              class="w-full rounded-2xl border border-brand-primary/30 bg-white px-4 py-3 text-sm focus:border-brand-primary focus:outline focus:outline-brand-primary/40"
+              placeholder="e.g. 6"
+              required
+            />
+            <button
+              type="submit"
+              class="flex items-center justify-center gap-2 rounded-full bg-brand-primary px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-brand-primary/50"
+              :disabled="isSaving"
+            >
+              <span class="material-symbols-outlined text-base" x-show="!isSaving">qr_code_2_add</span>
+              <span class="material-symbols-outlined text-base animate-spin" x-show="isSaving">progress_activity</span>
+              <span x-text="isSaving ? 'Generating…' : 'Create QR codes'"></span>
+            </button>
+          </form>
+        </div>
+
+        <template x-if="successMessage">
+          <p class="mt-6 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700" x-text="successMessage"></p>
+        </template>
+        <template x-if="errorMessage">
+          <p class="mt-6 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" x-text="errorMessage"></p>
+        </template>
+      </section>
+
+      <section class="rounded-3xl bg-white p-8 shadow-panel">
+        <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-2xl font-semibold text-brand-dark">Existing tables</h2>
+            <p class="text-sm text-brand-dark/60">Download or test any table code created for your venue.</p>
+          </div>
+          <div class="rounded-full bg-brand-primary/10 px-4 py-2 text-sm font-semibold text-brand-primary">
+            <span x-text="tables.length"></span>
+            <span>tables</span>
+          </div>
+        </header>
+
+        <div class="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <template x-if="isLoading">
+            <article class="rounded-2xl border border-brand-primary/10 bg-brand-surface p-6 text-sm text-brand-dark/60">
+              Loading tables…
+            </article>
+          </template>
+
+          <template x-if="!isLoading && tables.length === 0">
+            <article class="rounded-2xl border border-dashed border-brand-primary/20 bg-brand-surface p-6 text-sm text-brand-dark/60">
+              No tables yet. Generate QR codes to populate this list.
+            </article>
+          </template>
+
+          <template x-for="table in tables" :key="table.id">
+            <article class="flex flex-col gap-4 rounded-2xl border border-brand-primary/15 bg-white p-6 shadow">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-semibold uppercase tracking-widest text-brand-dark/60">Table</p>
+                  <h3 class="text-2xl font-semibold text-brand-dark" x-text="'#' + table.table_number"></h3>
+                </div>
+                <button
+                  type="button"
+                  class="rounded-full bg-brand-primary/10 px-3 py-1 text-xs font-semibold text-brand-primary"
+                  @click="openTestLink(table)"
+                >
+                  Test QR
+                </button>
+              </div>
+
+              <div class="overflow-hidden rounded-2xl border border-brand-primary/20 bg-brand-light">
+                <img :src="table.qr_code" :alt="'Table ' + table.table_number + ' QR code'" class="w-full object-contain" />
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 px-4 py-2 text-xs font-semibold text-brand-primary transition hover:bg-brand-primary/10"
+                  @click="downloadQrImage(table)"
+                >
+                  <span class="material-symbols-outlined text-base">download</span>
+                  Download PNG
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 px-4 py-2 text-xs font-semibold text-brand-dark/70 transition hover:bg-brand-primary/10"
+                  @click="copyTestLink(table)"
+                >
+                  <span class="material-symbols-outlined text-base">content_copy</span>
+                  Copy link
+                </button>
+              </div>
+            </article>
+          </template>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:8000' : '';
+
+      document.addEventListener('alpine:init', () => {
+        Alpine.data('tablesManagementState', () => ({
+          token: '',
+          ownerProfile: { id: '', name: '', email: '', contact_email: '', profile_completed: false },
+          tables: [],
+          isLoading: false,
+          isSaving: false,
+          isMobileMenuOpen: false,
+          successMessage: '',
+          errorMessage: '',
+          tableRequestCount: 6,
+
+          initialise() {
+            if (!this.ensureAuthenticated()) {
+              return;
+            }
+            this.fetchTables();
+          },
+
+          ensureAuthenticated() {
+            const storedToken = localStorage.getItem('tabletap_auth_token');
+            if (!storedToken) {
+              window.location.href = '/login.html';
+              return false;
+            }
+            this.token = storedToken;
+
+            const storedProfile = this.loadStoredOwnerProfile();
+            if (storedProfile) {
+              this.ownerProfile = storedProfile;
+              if (!storedProfile.profile_completed) {
+                window.location.href = '/profile.html';
+                return false;
+              }
+            }
+            return true;
+          },
+
+          loadStoredOwnerProfile() {
+            try {
+              const raw = localStorage.getItem('tabletap_owner_profile');
+              if (!raw) {
+                return null;
+              }
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object') {
+                return {
+                  id: parsed.id ?? '',
+                  name: parsed.name ?? '',
+                  email: parsed.email ?? '',
+                  contact_email: parsed.contact_email ?? parsed.email ?? '',
+                  logo_url: parsed.logo_url ?? '',
+                  profile_completed: Boolean(parsed.profile_completed),
+                };
+              }
+            } catch (error) {
+              console.warn('Unable to parse owner profile from storage', error);
+            }
+            return null;
+          },
+
+          normaliseTablePayload(table) {
+            return {
+              id: table.id ?? table.table_id ?? '',
+              table_number: table.table_number,
+              qr_code: table.qr_code ?? table.qr_code_base64 ?? '',
+              qr_url: table.qr_url,
+              test_url: table.test_url,
+            };
+          },
+
+          async fetchTables() {
+            this.isLoading = true;
+            this.errorMessage = '';
+            try {
+              const response = await fetch(`${API_BASE_URL}/api/tables`, {
+                headers: { Authorization: `Bearer ${this.token}` },
+              });
+              if (!response.ok) {
+                throw new Error(`Tables request failed with status ${response.status}`);
+              }
+              const payload = await response.json();
+              const items = Array.isArray(payload?.tables) ? payload.tables : [];
+              this.tables = items.map((item) => this.normaliseTablePayload(item));
+            } catch (error) {
+              console.error('Unable to load tables', error);
+              this.errorMessage = 'Unable to load QR codes right now. Please refresh once the backend is reachable.';
+            } finally {
+              this.isLoading = false;
+            }
+          },
+
+          async generateTables() {
+            if (this.isSaving) {
+              return;
+            }
+            if (!Number.isInteger(this.tableRequestCount) || this.tableRequestCount < 1) {
+              this.errorMessage = 'Enter how many new tables you need (at least one).';
+              return;
+            }
+
+            this.isSaving = true;
+            this.successMessage = '';
+            this.errorMessage = '';
+            try {
+              const response = await fetch(`${API_BASE_URL}/api/tables/generate-qr`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${this.token}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ num_tables: this.tableRequestCount }),
+              });
+              if (!response.ok) {
+                const errorPayload = await response.json().catch(() => ({}));
+                throw new Error(errorPayload?.detail || `Generate request failed with status ${response.status}`);
+              }
+              const payload = await response.json();
+              const createdTables = Array.isArray(payload?.tables) ? payload.tables : [];
+              const normalised = createdTables.map((item) => this.normaliseTablePayload(item));
+              this.tables = [...this.tables, ...normalised].sort((a, b) => a.table_number - b.table_number);
+              this.successMessage = `Added ${normalised.length} new table QR code${normalised.length === 1 ? '' : 's'}.`;
+            } catch (error) {
+              console.error('Unable to generate QR codes', error);
+              this.errorMessage = error.message || 'Could not generate QR codes. Please try again shortly.';
+            } finally {
+              this.isSaving = false;
+            }
+          },
+
+          downloadQrImage(table) {
+            if (!table?.qr_code) {
+              return;
+            }
+            const link = document.createElement('a');
+            link.href = table.qr_code;
+            link.download = `table-${table.table_number}-qr.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          },
+
+          openTestLink(table) {
+            if (!table?.test_url) {
+              return;
+            }
+            window.open(table.test_url, '_blank', 'noopener');
+          },
+
+          async copyTestLink(table) {
+            if (!table?.test_url) {
+              return;
+            }
+            try {
+              await navigator.clipboard.writeText(table.test_url);
+              this.successMessage = `Copied link for table ${table.table_number}.`;
+            } catch (error) {
+              console.warn('Unable to copy link', error);
+              this.errorMessage = 'Could not copy the link. Try opening the test link instead.';
+            }
+          },
+        }));
+      });
+    </script>
+  </body>
+</html>

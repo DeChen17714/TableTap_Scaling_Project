@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en" x-data="menuManagementState()" x-init="initialise()">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TableTap | Menu Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Work Sans"', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                primary: '#f26c0d',
+                dark: '#221710',
+                light: '#f8f7f5',
+                surface: '#fcfaf8',
+              },
+            },
+            boxShadow: {
+              panel: '0 22px 60px rgba(34, 23, 16, 0.16)',
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Work Sans', sans-serif;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-brand-light text-brand-dark">
+    <div class="absolute inset-x-0 top-0 -z-10 h-80 bg-gradient-to-b from-white to-transparent"></div>
+
+    <header class="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      <div class="flex items-center gap-3">
+        <span class="material-symbols-outlined text-3xl text-brand-primary">restaurant_menu</span>
+        <div>
+          <p class="text-xl font-semibold text-brand-primary">Menu management</p>
+          <p class="text-xs text-brand-dark/60">Keep dishes fresh and accurate</p>
+        </div>
+      </div>
+      <nav class="hidden items-center gap-6 text-sm font-semibold text-brand-dark/70 md:flex">
+        <a href="/dashboard.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Dashboard</a>
+        <a href="/orders.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Orders</a>
+        <a href="/table-status.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Table status</a>
+        <a href="/menu-management.html" class="inline-flex items-center justify-center rounded-full bg-brand-primary/10 px-4 py-2 text-center text-brand-primary">Menu</a>
+        <a href="/tables.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">QRs</a>
+        <a href="/profile.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Profile</a>
+      </nav>
+      <div class="hidden items-center gap-4 md:flex">
+        <div class="text-right text-xs text-brand-dark/60">
+          <p class="text-sm font-semibold text-brand-dark" x-text="ownerProfile.name || 'Set up your profile'"></p>
+          <p x-text="ownerProfile.contact_email || ownerProfile.email || 'owner@restaurant.com'"></p>
+        </div>
+        <span class="material-symbols-outlined text-3xl text-brand-primary">account_circle</span>
+      </div>
+      <button
+        type="button"
+        class="md:hidden"
+        aria-label="Owner navigation"
+        @click="isMobileMenuOpen = !isMobileMenuOpen"
+      >
+        <span class="material-symbols-outlined text-3xl text-brand-primary">menu</span>
+      </button>
+    </header>
+
+    <div
+      x-show="isMobileMenuOpen"
+      x-transition
+      class="mx-auto mb-6 flex max-w-6xl flex-col gap-2 px-6 text-sm font-semibold text-brand-dark/80 md:hidden"
+    >
+      <a href="/dashboard.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Dashboard</a>
+      <a href="/orders.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Orders</a>
+      <a href="/table-status.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Table status</a>
+      <a href="/menu-management.html" class="rounded-full bg-brand-primary/10 px-4 py-2 text-brand-primary">Menu</a>
+      <a href="/tables.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">QRs</a>
+      <a href="/profile.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Profile</a>
+    </div>
+
+    <main class="mx-auto max-w-6xl space-y-8 px-6 pb-16">
+      <section class="rounded-3xl bg-white p-8 shadow-panel">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p class="text-sm font-semibold uppercase tracking-widest text-brand-dark/60">Menu</p>
+            <h1 class="text-3xl font-semibold text-brand-dark">Menu</h1>
+            <p class="mt-2 text-sm text-brand-dark/60">
+              Add, edit, and retire items instantly—changes appear on QR menus as soon as you save.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="inline-flex items-center gap-2 rounded-full bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow transition hover:brightness-110"
+            @click="openCreatePanel()"
+          >
+            <span class="material-symbols-outlined text-base">add</span>
+            New menu item
+          </button>
+        </div>
+
+        <template x-if="errorMessage">
+          <div class="mt-6 rounded-3xl bg-red-50 p-4 text-sm text-red-700 shadow-sm" x-text="errorMessage"></div>
+        </template>
+        <template x-if="successMessage">
+          <div class="mt-6 rounded-3xl bg-green-50 p-4 text-sm text-green-800 shadow-sm" x-text="successMessage"></div>
+        </template>
+
+        <div class="mt-8 grid gap-6" x-show="!isLoading">
+          <template x-if="!groupedMenuItems.length">
+            <p class="rounded-3xl border border-brand-primary/15 bg-brand-light/70 p-6 text-sm text-brand-dark/70">
+              No dishes yet. Add your first item to bring the QR menu to life.
+            </p>
+          </template>
+
+          <template x-for="categoryGroup in groupedMenuItems" :key="categoryGroup.name">
+            <section class="rounded-3xl border border-brand-primary/15 bg-brand-surface p-6 shadow-sm">
+              <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 class="text-xl font-semibold text-brand-dark" x-text="categoryGroup.name"></h2>
+                  <p class="text-xs text-brand-dark/50" x-text="categoryGroup.description"></p>
+                </div>
+                <span class="rounded-full bg-brand-primary/10 px-3 py-1 text-xs font-semibold text-brand-primary" x-text="categoryGroup.items.length + ' items'"></span>
+              </header>
+
+              <div class="mt-5 grid gap-4 md:grid-cols-2">
+                <template x-for="menuItem in categoryGroup.items" :key="menuItem.id">
+                  <article class="flex flex-col gap-4 rounded-2xl border border-brand-primary/10 bg-white p-4 shadow">
+                    <div class="flex items-start gap-4">
+                      <img :src="resolveImageUrl(menuItem.image_url)" alt="Dish photo" class="h-20 w-20 rounded-2xl object-cover" />
+                      <div class="flex-1">
+                        <div class="flex items-center justify-between gap-3">
+                          <h3 class="text-lg font-semibold text-brand-dark" x-text="menuItem.name"></h3>
+                          <span class="rounded-full bg-brand-primary/10 px-3 py-1 text-sm font-semibold text-brand-primary" x-text="formatCurrency(menuItem.price)"></span>
+                        </div>
+                        <p class="mt-1 text-sm text-brand-dark/70" x-text="menuItem.description || 'No description yet.'"></p>
+                        <p class="mt-2 inline-flex items-center gap-2 text-xs font-semibold" :class="menuItem.available ? 'text-brand-primary' : 'text-brand-dark/40'">
+                          <span class="material-symbols-outlined text-base" x-text="menuItem.available ? 'visibility' : 'visibility_off'"></span>
+                          <span x-text="menuItem.available ? 'Visible to guests' : 'Hidden from guests'"></span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 px-4 py-2 text-xs font-semibold text-brand-primary transition hover:bg-brand-primary/10"
+                        @click="openEditPanel(menuItem)"
+                      >
+                        <span class="material-symbols-outlined text-base">edit</span>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 px-4 py-2 text-xs font-semibold text-brand-dark/70 transition hover:bg-brand-primary/10"
+                        @click="toggleAvailability(menuItem)"
+                      >
+                        <span class="material-symbols-outlined text-base" x-text="menuItem.available ? 'visibility_off' : 'visibility'"></span>
+                        <span x-text="menuItem.available ? 'Hide from menu' : 'Show on menu'"></span>
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100"
+                        @click="deleteMenuItem(menuItem)"
+                      >
+                        <span class="material-symbols-outlined text-base">delete</span>
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                </template>
+              </div>
+            </section>
+          </template>
+        </div>
+
+        <div class="mt-6 rounded-3xl bg-white/70 p-4 text-sm text-brand-dark/60" x-show="isLoading">
+          Loading menu items…
+        </div>
+      </section>
+
+      <!-- Create panel -->
+      <section
+        class="rounded-3xl border border-brand-primary/15 bg-white p-6 shadow-panel"
+        x-show="showCreatePanel"
+        x-transition
+      >
+        <header class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold text-brand-dark">Add a new dish</h2>
+            <p class="text-xs text-brand-dark/50">Complete the form and save to publish instantly.</p>
+          </div>
+          <button type="button" class="text-sm font-semibold text-brand-primary" @click="closeCreatePanel()">Cancel</button>
+        </header>
+
+        <form class="mt-5 grid gap-4" @submit.prevent="createMenuItem">
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="create-name">Name</label>
+            <input
+              id="create-name"
+              type="text"
+              x-model="createForm.name"
+              required
+              class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+              placeholder="Charred broccoli with toasted almonds"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="create-description">Description</label>
+            <textarea
+              id="create-description"
+              x-model="createForm.description"
+              rows="3"
+              class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+              placeholder="Short copy that sells the dish."
+            ></textarea>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="block text-sm font-semibold text-brand-dark" for="create-price">Price (AUD)</label>
+              <input
+                id="create-price"
+                type="number"
+                min="0"
+                step="0.01"
+                x-model="createForm.price"
+                required
+                class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-brand-dark" for="create-category">Category</label>
+              <input
+                id="create-category"
+                type="text"
+                x-model="createForm.category"
+                required
+                class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+                placeholder="e.g. Mains, Desserts"
+              />
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="create-image">Image (PNG/JPEG ≤ 5 MB)</label>
+            <input
+              id="create-image"
+              type="file"
+              accept="image/png,image/jpeg"
+              @change="handleCreateImageChange"
+              class="mt-2 w-full text-sm text-brand-dark"
+            />
+            <template x-if="createImagePreview">
+              <div class="mt-3 flex items-center gap-3">
+                <img :src="createImagePreview" alt="New dish preview" class="h-16 w-16 rounded-2xl object-cover" />
+                <p class="text-xs text-brand-dark/60">Preview</p>
+              </div>
+            </template>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="create-available" type="checkbox" class="h-4 w-4" x-model="createForm.available" />
+            <label for="create-available" class="text-sm text-brand-dark/70">Visible on customer menu</label>
+          </div>
+          <div class="flex items-center gap-3">
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 rounded-full bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+              :disabled="isSaving"
+            >
+              <span class="material-symbols-outlined text-base">save</span>
+              <span x-text="isSaving ? 'Saving…' : 'Save item'"></span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 px-5 py-3 text-sm font-semibold text-brand-dark/70 transition hover:bg-brand-primary/10"
+              @click="resetCreateForm"
+            >
+              <span class="material-symbols-outlined text-base">restart_alt</span>
+              Reset
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Edit panel -->
+      <section
+        class="rounded-3xl border border-brand-primary/15 bg-white p-6 shadow-panel"
+        x-show="showEditPanel"
+        x-transition
+      >
+        <header class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold text-brand-dark">Edit menu item</h2>
+            <p class="text-xs text-brand-dark/50">Update the details and save to push changes live.</p>
+          </div>
+          <button type="button" class="text-sm font-semibold text-brand-primary" @click="closeEditPanel()">Close</button>
+        </header>
+
+        <form class="mt-5 grid gap-4" @submit.prevent="updateMenuItem">
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="edit-name">Name</label>
+            <input
+              id="edit-name"
+              type="text"
+              x-model="editForm.name"
+              required
+              class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="edit-description">Description</label>
+            <textarea
+              id="edit-description"
+              x-model="editForm.description"
+              rows="3"
+              class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+            ></textarea>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="block text-sm font-semibold text-brand-dark" for="edit-price">Price (AUD)</label>
+              <input
+                id="edit-price"
+                type="number"
+                min="0"
+                step="0.01"
+                x-model="editForm.price"
+                required
+                class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-brand-dark" for="edit-category">Category</label>
+              <input
+                id="edit-category"
+                type="text"
+                x-model="editForm.category"
+                required
+                class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="edit-image">Image (PNG/JPEG ≤ 5 MB)</label>
+            <input
+              id="edit-image"
+              type="file"
+              accept="image/png,image/jpeg"
+              @change="handleEditImageChange"
+              class="mt-2 w-full text-sm text-brand-dark"
+            />
+            <div class="mt-3 flex items-center gap-3">
+              <img :src="editImagePreview || resolveImageUrl(editForm.existing_image_url)" alt="Dish preview" class="h-16 w-16 rounded-2xl object-cover" />
+              <p class="text-xs text-brand-dark/60">Current preview</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="edit-available" type="checkbox" class="h-4 w-4" x-model="editForm.available" />
+            <label for="edit-available" class="text-sm text-brand-dark/70">Visible on customer menu</label>
+          </div>
+          <div class="flex items-center gap-3">
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 rounded-full bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+              :disabled="isSaving"
+            >
+              <span class="material-symbols-outlined text-base">save</span>
+              <span x-text="isSaving ? 'Saving…' : 'Save changes'"></span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 px-5 py-3 text-sm font-semibold text-brand-dark/70 transition hover:bg-brand-primary/10"
+              @click="resetEditForm"
+            >
+              <span class="material-symbols-outlined text-base">restart_alt</span>
+              Reset
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      function menuManagementState() {
+        const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:8000' : '';
+
+        return {
+          token: '',
+          ownerProfile: { id: '', name: '', email: '', contact_email: '', logo_url: '', profile_completed: false },
+          menuItems: [],
+          groupedMenuItems: [],
+          isLoading: false,
+          isSaving: false,
+          isMobileMenuOpen: false,
+          showCreatePanel: false,
+          showEditPanel: false,
+          successMessage: '',
+          errorMessage: '',
+          createImagePreview: '',
+          editImagePreview: '',
+          createForm: {
+            name: '',
+            description: '',
+            price: '',
+            category: '',
+            available: true,
+            image: null,
+          },
+          editForm: {
+            id: '',
+            name: '',
+            description: '',
+            price: '',
+            category: '',
+            available: true,
+            image: null,
+            existing_image_url: '',
+          },
+
+          initialise() {
+            if (!this.ensureAuthenticated()) {
+              return;
+            }
+            this.fetchMenuItems();
+          },
+
+          ensureAuthenticated() {
+            const storedToken = localStorage.getItem('tabletap_auth_token');
+            if (!storedToken) {
+              window.location.href = '/login.html';
+              return false;
+            }
+            this.token = storedToken;
+            const storedProfile = this.loadStoredOwnerProfile();
+            if (storedProfile) {
+              this.ownerProfile = storedProfile;
+              if (!storedProfile.profile_completed) {
+                window.location.href = '/profile.html';
+                return false;
+              }
+            }
+            return true;
+          },
+
+          loadStoredOwnerProfile() {
+            try {
+              const raw = localStorage.getItem('tabletap_owner_profile');
+              if (!raw) {
+                return null;
+              }
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object') {
+                return {
+                  id: parsed.id ?? '',
+                  name: parsed.name ?? '',
+                  email: parsed.email ?? '',
+                  contact_email: parsed.contact_email ?? parsed.email ?? '',
+                  logo_url: parsed.logo_url ?? '',
+                  profile_completed: Boolean(parsed.profile_completed),
+                };
+              }
+            } catch (error) {
+              console.warn('Unable to restore owner profile from storage', error);
+            }
+            return null;
+          },
+
+          async fetchMenuItems() {
+            this.isLoading = true;
+            this.errorMessage = '';
+            try {
+              const response = await fetch(`${API_BASE_URL}/api/menu`, {
+                headers: { Authorization: `Bearer ${this.token}` },
+              });
+              if (!response.ok) {
+                throw new Error(`Menu request failed with status ${response.status}`);
+              }
+              const payload = await response.json();
+              const items = Array.isArray(payload?.menu_items) ? payload.menu_items : [];
+              this.menuItems = items.map((item) => ({
+                ...item,
+                image_url: item.image_url,
+              }));
+              this.groupMenuItems();
+            } catch (error) {
+              console.error('Unable to load menu items', error);
+              this.errorMessage = 'Unable to load menu items right now. Please refresh once the backend is reachable.';
+            } finally {
+              this.isLoading = false;
+            }
+          },
+
+          groupMenuItems() {
+            const groups = new Map();
+            this.menuItems.forEach((item) => {
+              const key = item.category || 'Other';
+              if (!groups.has(key)) {
+                groups.set(key, []);
+              }
+              groups.get(key).push(item);
+            });
+            this.groupedMenuItems = Array.from(groups.entries()).map(([name, items]) => ({
+              name,
+              description: `Items listed under ${name.toLowerCase()}.`,
+              items,
+            }));
+          },
+
+          openCreatePanel() {
+            this.showCreatePanel = true;
+            this.successMessage = '';
+            this.errorMessage = '';
+          },
+
+          closeCreatePanel() {
+            this.showCreatePanel = false;
+            this.resetCreateForm();
+          },
+
+          handleCreateImageChange(event) {
+            const file = event.target.files[0];
+            this.createForm.image = file || null;
+            this.createImagePreview = file ? URL.createObjectURL(file) : '';
+          },
+
+          handleEditImageChange(event) {
+            const file = event.target.files[0];
+            this.editForm.image = file || null;
+            this.editImagePreview = file ? URL.createObjectURL(file) : '';
+          },
+
+          async createMenuItem() {
+            if (this.isSaving) {
+              return;
+            }
+            this.isSaving = true;
+            this.successMessage = '';
+            this.errorMessage = '';
+            try {
+              const formData = new FormData();
+              formData.append('name', this.createForm.name.trim());
+              formData.append('price', this.createForm.price.toString());
+              formData.append('category', this.createForm.category.trim());
+              formData.append('available', this.createForm.available ? 'true' : 'false');
+              if (this.createForm.description) {
+                formData.append('description', this.createForm.description.trim());
+              }
+              if (this.createForm.image) {
+                formData.append('image', this.createForm.image);
+              }
+
+              const response = await fetch(`${API_BASE_URL}/api/menu`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${this.token}` },
+                body: formData,
+              });
+              if (!response.ok) {
+                const errorPayload = await response.json().catch(() => ({}));
+                throw new Error(errorPayload?.detail || `Create request failed with status ${response.status}`);
+              }
+              const createdItem = await response.json();
+              this.menuItems.push(createdItem);
+              this.groupMenuItems();
+              this.successMessage = 'Menu item added successfully.';
+              this.closeCreatePanel();
+            } catch (error) {
+              console.error('Unable to create menu item', error);
+              this.errorMessage = error.message || 'Could not add the menu item. Please try again.';
+            } finally {
+              this.isSaving = false;
+            }
+          },
+
+          openEditPanel(menuItem) {
+            this.editForm = {
+              id: menuItem.id,
+              name: menuItem.name,
+              description: menuItem.description || '',
+              price: Number(menuItem.price).toFixed(2),
+              category: menuItem.category,
+              available: Boolean(menuItem.available),
+              image: null,
+              existing_image_url: menuItem.image_url || '',
+            };
+            this.editImagePreview = '';
+            this.successMessage = '';
+            this.errorMessage = '';
+            this.showEditPanel = true;
+          },
+
+          closeEditPanel() {
+            this.showEditPanel = false;
+            this.resetEditForm();
+          },
+
+          async updateMenuItem() {
+            if (this.isSaving || !this.editForm.id) {
+              return;
+            }
+            this.isSaving = true;
+            this.successMessage = '';
+            this.errorMessage = '';
+            try {
+              const formData = new FormData();
+              formData.append('name', this.editForm.name.trim());
+              formData.append('price', this.editForm.price.toString());
+              formData.append('category', this.editForm.category.trim());
+              formData.append('available', this.editForm.available ? 'true' : 'false');
+              formData.append('description', this.editForm.description.trim());
+              if (this.editForm.image) {
+                formData.append('image', this.editForm.image);
+              }
+
+              const response = await fetch(`${API_BASE_URL}/api/menu/${this.editForm.id}`, {
+                method: 'PUT',
+                headers: { Authorization: `Bearer ${this.token}` },
+                body: formData,
+              });
+              if (!response.ok) {
+                const errorPayload = await response.json().catch(() => ({}));
+                throw new Error(errorPayload?.detail || `Update request failed with status ${response.status}`);
+              }
+              const updatedItem = await response.json();
+              this.menuItems = this.menuItems.map((item) => (item.id === updatedItem.id ? updatedItem : item));
+              this.groupMenuItems();
+              this.successMessage = 'Menu item updated successfully.';
+              this.closeEditPanel();
+            } catch (error) {
+              console.error('Unable to update menu item', error);
+              this.errorMessage = error.message || 'Could not update the menu item. Please try again.';
+            } finally {
+              this.isSaving = false;
+            }
+          },
+
+          async toggleAvailability(menuItem) {
+            try {
+              const formData = new FormData();
+              formData.append('available', menuItem.available ? 'false' : 'true');
+              const response = await fetch(`${API_BASE_URL}/api/menu/${menuItem.id}`, {
+                method: 'PUT',
+                headers: { Authorization: `Bearer ${this.token}` },
+                body: formData,
+              });
+              if (!response.ok) {
+                throw new Error(`Toggle availability failed with status ${response.status}`);
+              }
+              const updatedItem = await response.json();
+              this.menuItems = this.menuItems.map((item) => (item.id === updatedItem.id ? updatedItem : item));
+              this.groupMenuItems();
+            } catch (error) {
+              console.error('Unable to toggle availability', error);
+              this.errorMessage = 'Could not update availability. Please retry.';
+            }
+          },
+
+          async deleteMenuItem(menuItem) {
+            const confirmed = window.confirm('Delete this menu item? This action cannot be undone.');
+            if (!confirmed) {
+              return;
+            }
+            try {
+              const response = await fetch(`${API_BASE_URL}/api/menu/${menuItem.id}`, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${this.token}` },
+              });
+              if (!response.ok) {
+                throw new Error(`Delete request failed with status ${response.status}`);
+              }
+              this.menuItems = this.menuItems.filter((item) => item.id !== menuItem.id);
+              this.groupMenuItems();
+              this.successMessage = 'Menu item deleted.';
+            } catch (error) {
+              console.error('Unable to delete menu item', error);
+              this.errorMessage = 'Could not delete the menu item. Please retry.';
+            }
+          },
+
+          resetCreateForm() {
+            this.createForm = {
+              name: '',
+              description: '',
+              price: '',
+              category: '',
+              available: true,
+              image: null,
+            };
+            this.createImagePreview = '';
+          },
+
+          resetEditForm() {
+            this.editForm = {
+              id: '',
+              name: '',
+              description: '',
+              price: '',
+              category: '',
+              available: true,
+              image: null,
+              existing_image_url: '',
+            };
+            this.editImagePreview = '';
+          },
+
+          resolveImageUrl(imageUrl) {
+            if (!imageUrl) {
+              return 'https://via.placeholder.com/600x400?text=TableTap';
+            }
+            if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+              return imageUrl;
+            }
+            return `${API_BASE_URL}${imageUrl}`;
+          },
+
+          formatCurrency(value) {
+            const numericValue = Number(value) || 0;
+            return new Intl.NumberFormat('en-AU', {
+              style: 'currency',
+              currency: 'AUD',
+            }).format(numericValue);
+          },
+        };
+      }
+    </script>
+  </body>
+</html>

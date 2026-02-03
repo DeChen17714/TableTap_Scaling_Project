@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en" x-data="ownerProfileState()" x-init="initialise()">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TableTap | Owner Profile</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Work Sans"', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                primary: '#f26c0d',
+                dark: '#221710',
+                light: '#f8f7f5',
+              },
+            },
+            boxShadow: {
+              panel: '0 24px 60px rgba(34, 23, 16, 0.12)',
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Work Sans', sans-serif;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-brand-light text-brand-dark">
+    <div class="absolute inset-x-0 top-0 -z-10 h-80 bg-gradient-to-b from-white to-transparent"></div>
+
+    <header class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-6 py-6">
+      <div class="flex items-center gap-3">
+        <span class="material-symbols-outlined text-3xl text-brand-primary">settings</span>
+        <div>
+          <p class="text-xl font-semibold text-brand-primary">Profile</p>
+          <p class="text-xs text-brand-dark/60">Set the details customers will see</p>
+        </div>
+      </div>
+      <nav class="hidden items-center gap-6 text-sm font-semibold text-brand-dark/70 md:flex">
+        <a href="/dashboard.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Dashboard</a>
+        <a href="/orders.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Orders</a>
+        <a href="/table-status.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Table status</a>
+        <a href="/menu-management.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Menu</a>
+        <a href="/tables.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">QRs</a>
+        <a href="/profile.html" class="inline-flex items-center justify-center rounded-full bg-brand-primary/10 px-4 py-2 text-center text-brand-primary">Profile</a>
+      </nav>
+    </header>
+
+    <main class="mx-auto max-w-4xl px-6 pb-16">
+      <section class="rounded-3xl bg-white p-8 shadow-panel">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h1 class="text-3xl font-semibold text-brand-dark">Profile</h1>
+            <p class="mt-2 text-sm text-brand-dark/60">
+              Update these details so your branding shows up on the dashboard, table board, and customer QR menu.
+            </p>
+          </div>
+          <template x-if="ownerProfile.logo_url">
+            <div class="flex flex-col items-center gap-2 text-sm text-brand-dark/70">
+              <img :src="ownerProfile.logo_url" alt="Restaurant logo" class="h-16 w-16 rounded-full border border-brand-primary/20 object-cover" />
+              <span>Current logo</span>
+            </div>
+          </template>
+        </div>
+
+        <template x-if="successMessage">
+          <div class="mt-6 rounded-3xl bg-green-50 p-4 text-sm text-green-800">
+            <div class="flex items-start gap-2">
+              <span class="material-symbols-outlined text-base">task_alt</span>
+              <p x-text="successMessage"></p>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="errorMessage">
+          <div class="mt-6 rounded-3xl bg-red-50 p-4 text-sm text-red-700">
+            <div class="flex items-start gap-2">
+              <span class="material-symbols-outlined text-base">error</span>
+              <p x-text="errorMessage"></p>
+            </div>
+          </div>
+        </template>
+
+        <form class="mt-8 space-y-6" @submit.prevent="saveProfile()">
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="restaurant-name">Restaurant name</label>
+            <input
+              id="restaurant-name"
+              type="text"
+              class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+              placeholder="e.g. Sunrise Bistro"
+              x-model="form.name"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="contact-email">Contact email</label>
+            <input
+              id="contact-email"
+              type="email"
+              class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+              placeholder="owner@yourrestaurant.com"
+              x-model="form.contact_email"
+              required
+            />
+            <p class="mt-1 text-xs text-brand-dark/50">Used for owner dashboards and in confirmation emails to guests.</p>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-brand-dark" for="logo-url">Logo URL (optional)</label>
+            <input
+              id="logo-url"
+              type="url"
+              class="mt-2 w-full rounded-2xl border border-brand-primary/20 px-4 py-3 text-sm text-brand-dark shadow-sm focus:border-brand-primary focus:outline-none"
+              placeholder="https://..."
+              x-model="form.logo_url"
+              @input="updateLogoPreview()"
+            />
+            <p class="mt-1 text-xs text-brand-dark/50">Supply a square logo hosted on the web (PNG or JPG recommended).</p>
+          </div>
+
+          <template x-if="logoPreview">
+            <div class="flex items-center gap-4 rounded-2xl border border-brand-primary/15 bg-brand-light/70 p-4">
+              <img :src="logoPreview" alt="Logo preview" class="h-16 w-16 rounded-full border border-brand-primary/20 object-cover" />
+              <div>
+                <p class="text-sm font-semibold text-brand-dark">Preview</p>
+                <p class="text-xs text-brand-dark/60">This is how your logo will appear across the owner experience.</p>
+              </div>
+            </div>
+          </template>
+
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-xs text-brand-dark/60">You can revisit this page anytime from the navigation bar.</p>
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 rounded-full bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+              :disabled="isSaving"
+            >
+              <span class="material-symbols-outlined text-base">save</span>
+              <span x-text="isSaving ? 'Saving…' : 'Save profile'"></span>
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:8000' : '';
+
+      function ownerProfileState() {
+        return {
+          token: '',
+          form: {
+            name: '',
+            contact_email: '',
+            logo_url: '',
+          },
+          ownerProfile: { id: '', name: '', email: '', contact_email: '', logo_url: '', profile_completed: false },
+          logoPreview: '',
+          isSaving: false,
+          successMessage: '',
+          errorMessage: '',
+
+          initialise() {
+            if (!this.ensureAuthenticated()) {
+              return;
+            }
+            this.fetchProfile();
+          },
+
+          ensureAuthenticated() {
+            const storedToken = localStorage.getItem('tabletap_auth_token');
+            if (!storedToken) {
+              window.location.href = '/login.html';
+              return false;
+            }
+            this.token = storedToken;
+            const storedProfile = this.loadStoredOwnerProfile();
+            if (storedProfile) {
+              this.ownerProfile = storedProfile;
+              this.form.name = storedProfile.name || '';
+              this.form.contact_email = storedProfile.contact_email || storedProfile.email || '';
+              this.form.logo_url = storedProfile.logo_url || '';
+              this.logoPreview = this.form.logo_url;
+            }
+            return true;
+          },
+
+          loadStoredOwnerProfile() {
+            try {
+              const raw = localStorage.getItem('tabletap_owner_profile');
+              if (!raw) {
+                return null;
+              }
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object') {
+                return {
+                  id: parsed.id ?? '',
+                  name: parsed.name ?? '',
+                  email: parsed.email ?? '',
+                  contact_email: parsed.contact_email ?? parsed.email ?? '',
+                  logo_url: parsed.logo_url ?? '',
+                  profile_completed: Boolean(parsed.profile_completed),
+                };
+              }
+            } catch (error) {
+              console.warn('Unable to restore owner profile from storage', error);
+            }
+            return null;
+          },
+
+          async fetchProfile() {
+            try {
+              this.errorMessage = '';
+              const response = await fetch(`${API_BASE_URL}/api/owner/profile`, {
+                headers: { Authorization: `Bearer ${this.token}` },
+              });
+              if (!response.ok) {
+                throw new Error(`Profile request failed with ${response.status}`);
+              }
+              const payload = await response.json();
+              this.ownerProfile = {
+                id: payload?.id ?? '',
+                name: payload?.name ?? '',
+                email: payload?.email ?? '',
+                contact_email: payload?.contact_email ?? payload?.email ?? '',
+                logo_url: payload?.logo_url ?? '',
+                profile_completed: Boolean(payload?.profile_completed),
+              };
+              this.form.name = this.ownerProfile.name;
+              this.form.contact_email = this.ownerProfile.contact_email;
+              this.form.logo_url = this.ownerProfile.logo_url ?? '';
+              this.logoPreview = this.form.logo_url;
+              localStorage.setItem('tabletap_owner_profile', JSON.stringify(this.ownerProfile));
+            } catch (error) {
+              console.error('Unable to fetch owner profile', error);
+              this.errorMessage = 'We could not load your profile. Please refresh the page once the backend is available.';
+            }
+          },
+
+          updateLogoPreview() {
+            this.logoPreview = this.form.logo_url || '';
+          },
+
+          async saveProfile() {
+            if (this.isSaving) {
+              return;
+            }
+            this.isSaving = true;
+            this.errorMessage = '';
+            this.successMessage = '';
+            try {
+              const payload = {
+                name: this.form.name.trim(),
+                contact_email: this.form.contact_email.trim(),
+                logo_url: this.form.logo_url ? this.form.logo_url.trim() : null,
+              };
+              const response = await fetch(`${API_BASE_URL}/api/owner/profile`, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${this.token}`,
+                },
+                body: JSON.stringify(payload),
+              });
+              if (!response.ok) {
+                throw new Error(`Update failed with ${response.status}`);
+              }
+              const updated = await response.json();
+              this.ownerProfile = {
+                id: updated?.id ?? '',
+                name: updated?.name ?? payload.name,
+                email: updated?.email ?? payload.contact_email,
+                contact_email: updated?.contact_email ?? payload.contact_email,
+                logo_url: updated?.logo_url ?? payload.logo_url,
+                profile_completed: Boolean(updated?.profile_completed),
+              };
+              localStorage.setItem('tabletap_owner_profile', JSON.stringify(this.ownerProfile));
+              this.successMessage = 'Profile saved successfully.';
+              setTimeout(() => {
+                window.location.href = '/dashboard.html';
+              }, 800);
+            } catch (error) {
+              console.error('Unable to save owner profile', error);
+              this.errorMessage = 'We could not save your changes. Please check the fields and try again.';
+            } finally {
+              this.isSaving = false;
+            }
+          },
+        };
+      }
+    </script>
+  </body>
+</html>

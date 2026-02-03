@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TableTap | Owner Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['\"Work Sans\"', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                primary: '#f26c0d',
+                dark: '#221710',
+                light: '#f8f7f5',
+                surface: '#fcfaf8',
+              },
+            },
+            boxShadow: {
+              panel: '0 24px 60px rgba(34, 23, 16, 0.15)',
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Work Sans', sans-serif;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-brand-light text-brand-dark" x-data="dashboardState()" x-init="initialise()">
+    <div class="absolute inset-x-0 top-0 -z-10 h-80 bg-gradient-to-b from-white to-transparent"></div>
+    <header class="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      <div class="flex items-center gap-3">
+        <span class="material-symbols-outlined text-3xl text-brand-primary">qr_code_scanner</span>
+        <div>
+          <p class="text-xl font-semibold text-brand-primary">TableTap</p>
+          <p class="text-xs text-brand-dark/60">Owner Control Center</p>
+        </div>
+      </div>
+      <nav class="hidden items-center gap-6 text-sm font-semibold text-brand-dark/70 md:flex">
+        <a href="/dashboard.html" class="inline-flex items-center justify-center rounded-full bg-brand-primary/10 px-4 py-2 text-center text-brand-primary">Dashboard</a>
+        <a href="/orders.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Orders</a>
+        <a href="/table-status.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Table status</a>
+        <a href="/menu-management.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Menu</a>
+        <a href="/tables.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">QRs</a>
+        <a href="/profile.html" class="inline-flex items-center justify-center rounded-full px-4 py-2 text-center transition hover:text-brand-primary">Profile</a>
+      </nav>
+      <div class="hidden items-center gap-4 md:flex">
+        <div class="text-right">
+          <p class="text-sm font-semibold text-brand-dark" x-text="ownerProfile.name || 'Demo Restaurant'"></p>
+          <p class="text-xs text-brand-dark/60" x-text="ownerProfile.contact_email || ownerProfile.email || 'owner@restaurant.com'"></p>
+        </div>
+        <span class="material-symbols-outlined text-3xl text-brand-primary">account_circle</span>
+      </div>
+      <button
+        type="button"
+        class="md:hidden"
+        aria-label="Owner navigation"
+        @click="isMobileMenuOpen = !isMobileMenuOpen"
+      >
+        <span class="material-symbols-outlined text-3xl text-brand-primary">menu</span>
+      </button>
+    </header>
+
+    <div
+      x-show="isMobileMenuOpen"
+      x-transition
+      class="mx-auto mb-6 flex max-w-6xl flex-col gap-2 px-6 text-sm font-semibold text-brand-dark/80 md:hidden"
+    >
+      <a href="/dashboard.html" class="rounded-full bg-brand-primary/10 px-4 py-2 text-brand-primary">Dashboard</a>
+      <a href="/orders.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Orders</a>
+      <a href="/table-status.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Table status</a>
+      <a href="/menu-management.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">Menu</a>
+      <a href="/tables.html" class="rounded-full px-4 py-2 transition hover:text-brand-primary">QRs</a>
+    </div>
+
+    <main class="mx-auto flex max-w-6xl flex-col gap-10 px-6 pb-16">
+      <section class="rounded-3xl bg-white p-8 shadow-panel">
+        <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p class="text-sm font-semibold uppercase tracking-widest text-brand-dark/60">Today</p>
+            <h1 class="text-3xl font-semibold text-brand-dark">Dashboard</h1>
+            <p class="mt-2 text-sm text-brand-dark/60">
+              Metrics update automatically each time customers submit or progress an order.
+            </p>
+          </div>
+          <div class="flex items-center gap-3 text-sm text-brand-dark/60">
+            <span class="material-symbols-outlined text-brand-primary">update</span>
+            <span>Last refreshed <span x-text="formatRelativeTime(lastUpdated)"></span></span>
+          </div>
+        </div>
+
+        <div class="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-5">
+          <article class="rounded-3xl border border-brand-primary/15 bg-brand-light/80 p-6 shadow-sm">
+            <p class="text-xs font-semibold uppercase text-brand-dark/60">Total sales</p>
+            <p class="mt-4 text-3xl font-semibold text-brand-primary" x-text="formatCurrency(metrics.total_sales_today)"></p>
+            <p class="mt-2 text-xs text-brand-dark/50">Orders placed since midnight.</p>
+          </article>
+          <article class="rounded-3xl border border-brand-primary/15 bg-white p-6 shadow-sm">
+            <p class="text-xs font-semibold uppercase text-brand-dark/60">Orders today</p>
+            <p class="mt-4 text-3xl font-semibold text-brand-dark" x-text="metrics.orders_today"></p>
+            <p class="mt-2 text-xs text-brand-dark/50">Total tickets received today.</p>
+          </article>
+          <article class="rounded-3xl border border-brand-primary/15 bg-white p-6 shadow-sm">
+            <p class="text-xs font-semibold uppercase text-brand-dark/60">Average ticket</p>
+            <p class="mt-4 text-3xl font-semibold text-brand-dark" x-text="formatCurrency(metrics.average_order_value)"></p>
+            <p class="mt-2 text-xs text-brand-dark/50">Rolling average order value.</p>
+          </article>
+          <article class="rounded-3xl border border-brand-primary/15 bg-white p-6 shadow-sm">
+            <p class="text-xs font-semibold uppercase text-brand-dark/60">Pending</p>
+            <p class="mt-4 text-3xl font-semibold text-brand-dark" x-text="metrics.pending_orders"></p>
+            <p class="mt-2 text-xs text-brand-dark/50">Awaiting kitchen acknowledgement.</p>
+          </article>
+          <article class="rounded-3xl border border-brand-primary/15 bg-white p-6 shadow-sm">
+            <p class="text-xs font-semibold uppercase text-brand-dark/60">Ready</p>
+            <p class="mt-4 text-3xl font-semibold text-brand-dark" x-text="metrics.ready_orders"></p>
+            <p class="mt-2 text-xs text-brand-dark/50">Orders ready for delivery.</p>
+          </article>
+        </div>
+
+        <div class="mt-10 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+          <section class="rounded-3xl border border-brand-primary/10 bg-white p-6 shadow-sm">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-semibold text-brand-dark">Top items today</h2>
+              <span class="text-xs uppercase tracking-widest text-brand-dark/50">Live totals</span>
+            </div>
+            <template x-if="!metrics.top_items.length">
+              <p class="mt-6 text-sm text-brand-dark/60">No orders yet today. Once guests start ordering you will see trending dishes here.</p>
+            </template>
+            <ul class="mt-6 divide-y divide-brand-primary/10" x-show="metrics.top_items.length">
+              <template x-for="item in metrics.top_items" :key="item.name">
+                <li class="flex items-center justify-between py-3">
+                  <div class="flex items-center gap-3">
+                    <span class="material-symbols-outlined text-brand-primary">restaurant_menu</span>
+                    <div>
+                      <p class="text-sm font-semibold text-brand-dark" x-text="item.name"></p>
+                      <p class="text-xs text-brand-dark/50">Dishes sold today</p>
+                    </div>
+                  </div>
+                  <span class="rounded-full bg-brand-primary/10 px-3 py-1 text-sm font-semibold text-brand-primary" x-text="item.quantity"></span>
+                </li>
+              </template>
+            </ul>
+          </section>
+          <section class="rounded-3xl border border-brand-primary/10 bg-brand-dark text-brand-light">
+            <div class="space-y-3 rounded-3xl p-6">
+              <h2 class="text-lg font-semibold">Operations checklist</h2>
+              <ul class="space-y-3 text-sm text-brand-light/80">
+                <li class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-brand-primary">notifications_active</span>
+                  Review the <a href="/orders.html" class="underline hover:text-white">order queue</a> for new tickets.
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-brand-primary">table_restaurant</span>
+                  Monitor floor status on the <a href="/table-status.html" class="underline hover:text-white">table board</a>.
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-brand-primary">restaurant</span>
+                  Update specials via <a href="/menu-management.html" class="underline hover:text-white">menu management</a>.
+                </li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="rounded-3xl border border-brand-primary/10 bg-white p-8 shadow-panel">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-semibold text-brand-dark">Service pulse</h2>
+            <p class="mt-1 text-sm text-brand-dark/60">Quick health check for FOH and kitchen cadence.</p>
+          </div>
+          <button
+            type="button"
+            class="flex items-center gap-2 rounded-full border border-brand-primary/20 px-4 py-2 text-sm font-semibold text-brand-primary transition hover:bg-brand-primary/10"
+            @click="refreshMetrics()"
+          >
+            <span class="material-symbols-outlined text-base">refresh</span>
+            Refresh now
+          </button>
+        </div>
+        <dl class="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div class="rounded-3xl bg-brand-light/80 p-5">
+            <dt class="text-xs font-semibold uppercase text-brand-dark/60">Kitchen load</dt>
+            <dd class="mt-3 text-2xl font-semibold text-brand-dark" x-text="metrics.pending_orders + ' pending'"></dd>
+            <p class="mt-1 text-xs text-brand-dark/50">Pending orders waiting to be acknowledged.</p>
+          </div>
+          <div class="rounded-3xl bg-brand-light/80 p-5">
+            <dt class="text-xs font-semibold uppercase text-brand-dark/60">Dining room pickups</dt>
+            <dd class="mt-3 text-2xl font-semibold text-brand-dark" x-text="metrics.ready_orders + ' ready'"></dd>
+            <p class="mt-1 text-xs text-brand-dark/50">Ready orders for staff to deliver.</p>
+          </div>
+          <div class="rounded-3xl bg-brand-light/80 p-5">
+            <dt class="text-xs font-semibold uppercase text-brand-dark/60">Average ticket</dt>
+            <dd class="mt-3 text-2xl font-semibold text-brand-dark" x-text="formatCurrency(metrics.average_order_value)"></dd>
+            <p class="mt-1 text-xs text-brand-dark/50">Use to staff the pass appropriately.</p>
+          </div>
+          <div class="rounded-3xl bg-brand-light/80 p-5">
+            <dt class="text-xs font-semibold uppercase text-brand-dark/60">Total revenue today</dt>
+            <dd class="mt-3 text-2xl font-semibold text-brand-dark" x-text="formatCurrency(metrics.total_sales_today)"></dd>
+            <p class="mt-1 text-xs text-brand-dark/50">Resets automatically each midnight.</p>
+          </div>
+        </dl>
+      </section>
+
+      <template x-if="errorMessage">
+        <div class="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+          <p class="font-semibold">We could not load the dashboard stats.</p>
+          <p class="mt-2" x-text="errorMessage"></p>
+        </div>
+      </template>
+    </main>
+
+    <script>
+      const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:8000' : '';
+
+      function dashboardState() {
+        return {
+          token: '',
+          ownerProfile: { id: '', name: '', email: '', contact_email: '', logo_url: '', profile_completed: false },
+          metrics: {
+            total_sales_today: 0,
+            orders_today: 0,
+            average_order_value: 0,
+            pending_orders: 0,
+            ready_orders: 0,
+            top_items: [],
+          },
+          lastUpdated: null,
+          errorMessage: '',
+          isMobileMenuOpen: false,
+
+          initialise() {
+            if (!this.ensureAuthenticated()) {
+              return;
+            }
+            this.fetchOwnerProfile();
+            this.fetchMetrics();
+          },
+
+          ensureAuthenticated() {
+            const storedToken = localStorage.getItem('tabletap_auth_token');
+            if (!storedToken) {
+              window.location.href = '/login.html';
+              return false;
+            }
+            this.token = storedToken;
+            const storedProfile = this.loadStoredOwnerProfile();
+            if (storedProfile) {
+              this.ownerProfile = storedProfile;
+              if (!storedProfile.profile_completed) {
+                window.location.href = '/profile.html';
+                return false;
+              }
+            }
+            return true;
+          },
+
+          loadStoredOwnerProfile() {
+            try {
+              const raw = localStorage.getItem('tabletap_owner_profile');
+              if (!raw) {
+                return null;
+              }
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object') {
+                return {
+                  id: parsed.id ?? '',
+                  name: parsed.name ?? '',
+                  email: parsed.email ?? '',
+                  contact_email: parsed.contact_email ?? parsed.email ?? '',
+                  logo_url: parsed.logo_url ?? '',
+                  profile_completed: Boolean(parsed.profile_completed),
+                };
+              }
+            } catch (error) {
+              console.warn('Unable to load stored owner profile', error);
+            }
+            return null;
+          },
+
+          async fetchOwnerProfile() {
+            try {
+              const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+                headers: { Authorization: `Bearer ${this.token}` },
+              });
+              if (!response.ok) {
+                return;
+              }
+              const payload = await response.json();
+              this.ownerProfile = {
+                id: payload?.id ?? '',
+                name: payload?.name ?? 'Set up your profile',
+                email: payload?.email ?? '',
+                contact_email: payload?.contact_email ?? payload?.email ?? '',
+                logo_url: payload?.logo_url ?? '',
+                profile_completed: Boolean(payload?.profile_completed),
+              };
+              localStorage.setItem('tabletap_owner_profile', JSON.stringify(this.ownerProfile));
+              if (!this.ownerProfile.profile_completed) {
+                window.location.href = '/profile.html';
+              }
+            } catch (error) {
+              console.warn('Unable to load owner profile', error);
+            }
+          },
+
+          async fetchMetrics() {
+            try {
+              this.errorMessage = '';
+              const response = await fetch(`${API_BASE_URL}/api/dashboard/stats`, {
+                headers: { Authorization: `Bearer ${this.token}` },
+              });
+              if (!response.ok) {
+                throw new Error(`Dashboard request failed with ${response.status}`);
+              }
+              const payload = await response.json();
+              this.metrics = {
+                total_sales_today: Number(payload?.total_sales_today ?? 0),
+                orders_today: Number(payload?.orders_today ?? 0),
+                average_order_value: Number(payload?.average_order_value ?? 0),
+                pending_orders: Number(payload?.pending_orders ?? 0),
+                ready_orders: Number(payload?.ready_orders ?? 0),
+                top_items: Array.isArray(payload?.top_items) ? payload.top_items : [],
+              };
+              this.lastUpdated = new Date().toISOString();
+            } catch (error) {
+              console.error('Dashboard metrics failed to load', error);
+              this.errorMessage =
+                'We could not load dashboard metrics. Please refresh the page once the backend is available.';
+            }
+          },
+
+          refreshMetrics() {
+            this.fetchMetrics();
+          },
+
+          formatCurrency(value) {
+            return new Intl.NumberFormat('en-AU', {
+              style: 'currency',
+              currency: 'AUD',
+              minimumFractionDigits: 2,
+            }).format(Number(value ?? 0));
+          },
+
+          formatRelativeTime(isoString) {
+            if (!isoString) {
+              return 'just now';
+            }
+            const parsed = new Date(isoString);
+            const diffMs = Date.now() - parsed.getTime();
+            if (!Number.isFinite(diffMs) || diffMs < 0) {
+              return 'just now';
+            }
+            const diffMinutes = Math.floor(diffMs / 60000);
+            if (diffMinutes < 1) {
+              return 'just now';
+            }
+            if (diffMinutes === 1) {
+              return '1 minute ago';
+            }
+            if (diffMinutes < 60) {
+              return `${diffMinutes} minutes ago`;
+            }
+            const diffHours = Math.floor(diffMinutes / 60);
+            return diffHours === 1 ? '1 hour ago' : `${diffHours} hours ago`;
+          },
+        };
+      }
+    </script>
+  </body>
+</html>

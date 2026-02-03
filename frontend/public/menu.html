@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en" x-data="menuPageState()" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TableTap | Demo Restaurant Menu</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['\"Work Sans\"', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                primary: '#f26c0d',
+                dark: '#221710',
+                light: '#f8f7f5',
+              },
+              slate: {
+                50: '#f9f5f1',
+              },
+            },
+            boxShadow: {
+              panel: '0 20px 50px rgba(34, 23, 16, 0.12)',
+            },
+          },
+        },
+      };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <style>
+      body {
+        font-family: 'Work Sans', sans-serif;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-brand-light text-brand-dark">
+    <div class="absolute inset-x-0 top-0 -z-10 h-72 bg-gradient-to-b from-white to-transparent"></div>
+    <div class="mx-auto max-w-6xl px-5 pb-28" x-init="initialiseMenu()">
+      <header class="flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-sm uppercase tracking-widest text-brand-dark/60">Welcome to</p>
+          <h1 class="mt-2 text-4xl font-semibold text-brand-dark" x-text="restaurantName"></h1>
+          <p class="mt-2 text-base text-brand-dark/70" x-text="restaurantTagline"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-sm text-brand-dark/70">
+          <div class="flex items-center gap-2 rounded-full bg-white px-4 py-2 shadow">
+            <span class="material-symbols-outlined text-brand-primary">table_restaurant</span>
+            <span>Table <span x-text="activeTableNumber"></span></span>
+          </div>
+          <div class="flex items-center gap-2 rounded-full bg-white px-4 py-2 shadow">
+            <span class="material-symbols-outlined text-brand-primary">schedule</span>
+            <span>Average prep <span class="font-medium" x-text="averagePreparationMinutes + ' mins'"></span></span>
+          </div>
+          <template x-if="quickActionLink">
+            <a
+              :href="quickActionLink"
+              class="flex items-center gap-2 rounded-full bg-brand-primary px-5 py-2 font-semibold text-white shadow transition hover:brightness-110"
+            >
+              <span class="material-symbols-outlined text-base" x-text="quickActionIcon"></span>
+              <span x-text="quickActionLabel"></span>
+            </a>
+          </template>
+        </div>
+      </header>
+
+      <main class="grid gap-8 lg:grid-cols-[260px_1fr]">
+        <aside class="space-y-6">
+          <nav class="rounded-3xl bg-white p-6 shadow-panel">
+            <p class="text-sm font-semibold uppercase tracking-widest text-brand-dark/60">Browse</p>
+            <ul class="mt-4 space-y-2">
+              <template x-for="category in availableCategories" :key="category.name">
+                <li>
+                  <button
+                    type="button"
+                    class="flex w-full flex-col rounded-2xl px-4 py-3 text-left transition"
+                    :class="category.name === activeCategoryName ? 'bg-brand-primary/10 text-brand-primary' : 'bg-brand-light text-brand-dark/80 hover:bg-brand-primary/5'"
+                    @click="selectCategory(category.name)"
+                  >
+                    <span class="font-semibold" x-text="category.name"></span>
+                    <span class="text-xs text-brand-dark/60" x-text="category.description"></span>
+                  </button>
+                </li>
+              </template>
+            </ul>
+          </nav>
+
+          <section class="rounded-3xl bg-white p-6 shadow-panel">
+            <p class="text-sm font-semibold uppercase tracking-widest text-brand-dark/60">Opening hours</p>
+            <div class="mt-3 space-y-1 text-sm text-brand-dark/70">
+              <template x-for="operatingWindow in operatingHours" :key="operatingWindow.day">
+                <div class="flex justify-between">
+                  <span x-text="operatingWindow.day"></span>
+                  <span x-text="operatingWindow.hours"></span>
+                </div>
+              </template>
+            </div>
+          </section>
+        </aside>
+
+        <section class="space-y-10">
+          <div class="flex flex-col gap-3">
+            <template x-if="isLoading">
+              <p class="rounded-2xl bg-white px-4 py-3 text-sm text-brand-dark/70">Loading menu items…</p>
+            </template>
+            <template x-if="errorMessage">
+              <p class="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700" x-text="errorMessage"></p>
+            </template>
+            <template x-if="activeCategory()">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-2xl text-brand-primary">restaurant_menu</span>
+                <h2 class="text-3xl font-semibold" x-text="activeCategory().name"></h2>
+              </div>
+            </template>
+            <p class="text-brand-dark/70" x-text="activeCategoryDescription"></p>
+          </div>
+
+          <div class="grid gap-6 md:grid-cols-2">
+            <template x-for="menuItem in activeCategory()?.items || []" :key="menuItem.id">
+              <article class="flex flex-col rounded-3xl bg-white p-6 shadow-panel transition hover:-translate-y-1">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="text-xl font-semibold" x-text="menuItem.name"></h3>
+                    <p class="mt-1 text-sm text-brand-dark/60" x-text="menuItem.description"></p>
+                  </div>
+                  <span class="rounded-full bg-brand-primary/10 px-3 py-1 text-sm font-semibold text-brand-primary" x-text="formatPrice(menuItem.price)"></span>
+                </div>
+                <div class="relative mt-6 overflow-hidden rounded-2xl">
+                  <img :src="resolveImageUrl(menuItem.image_url)" :alt="menuItem.name" class="aspect-[4/3] w-full object-cover" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-brand-dark/40 to-transparent"></div>
+                </div>
+                <div class="mt-6 flex items-center justify-between">
+                  <p class="text-xs uppercase tracking-widest text-brand-dark/60" x-text="menuItem.available ? 'Available' : 'Unavailable'"></p>
+                  <button
+                    type="button"
+                    class="flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:brightness-105"
+                    @click="addItemToCart(menuItem)"
+                  >
+                    <span class="material-symbols-outlined text-base">add</span>
+                    Add
+                  </button>
+                </div>
+              </article>
+            </template>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <a
+      href="/cart.html"
+      class="fixed inset-x-0 bottom-0 mx-auto flex max-w-md items-center justify-between rounded-full bg-brand-primary px-6 py-4 text-white shadow-2xl transition hover:brightness-110"
+      x-show="cartItemCount > 0"
+      x-transition
+    >
+      <div class="flex items-center gap-3">
+        <span class="material-symbols-outlined text-2xl">shopping_bag</span>
+        <div class="leading-tight">
+          <p class="text-sm font-semibold">Cart</p>
+          <p class="text-xs text-white/70">Review your selections</p>
+        </div>
+      </div>
+      <span class="rounded-full bg-white/20 px-3 py-1 text-sm font-semibold" x-text="cartItemCount + ' items'"></span>
+    </a>
+
+    <script>
+      const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:8000' : '';
+
+      document.addEventListener('alpine:init', () => {
+        Alpine.data('menuPageState', () => ({
+          restaurantId: '18082fa3-b792-43b5-ade9-e6dd8d62590d',
+          tableId: '',
+          restaurantName: 'Loading restaurant…',
+          restaurantTagline: 'Discover dishes crafted for every moment.',
+          activeTableNumber: '12',
+          averagePreparationMinutes: 18,
+          activeCategoryName: '',
+          activeCategoryDescription: '',
+          availableCategories: [],
+          cartItemCount: 0,
+          cartItems: [],
+          cartStorageKey: 'tabletap_active_cart',
+          cartMetadataKey: 'tabletap_cart_metadata',
+          lastOrderStorageKey: 'tabletap_last_order',
+          defaultItemImageUrl: 'https://via.placeholder.com/600x400?text=TableTap',
+          apiBaseUrl: API_BASE_URL,
+          isLoading: false,
+          errorMessage: '',
+          lastTrackedOrderId: '',
+          lastTrackedOrderStatus: '',
+          quickActionLabel: '',
+          quickActionLink: '',
+          quickActionIcon: 'shopping_bag',
+          operatingHours: [
+            { day: 'Monday', hours: '11:30 – 21:00' },
+            { day: 'Tuesday', hours: '11:30 – 21:00' },
+            { day: 'Wednesday', hours: '11:30 – 21:00' },
+            { day: 'Thursday', hours: '11:30 – 22:00' },
+            { day: 'Friday', hours: '11:30 – 23:00' },
+            { day: 'Saturday', hours: '10:00 – 23:00' },
+            { day: 'Sunday', hours: '10:00 – 20:00' },
+          ],
+          initialiseMenu() {
+            this.restoreCartCount();
+            this.restoreLastOrder();
+            this.verifyLastOrderStatus();
+            this.applyUrlContext();
+            this.persistCartMetadata();
+            this.refreshQuickAction();
+            this.fetchMenu();
+            this.fetchTableDetails();
+          },
+          applyUrlContext() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const restaurantParam = urlParams.get('restaurant');
+            const tableParam = urlParams.get('table');
+            if (restaurantParam) {
+              this.restaurantId = restaurantParam;
+            }
+            if (tableParam) {
+              this.tableId = tableParam;
+            }
+            this.persistCartMetadata();
+            this.refreshQuickAction();
+          },
+          async fetchTableDetails() {
+            if (!this.tableId) {
+              return;
+            }
+            try {
+              const response = await fetch(`${this.apiBaseUrl}/api/restaurant/${this.restaurantId}/table/${this.tableId}`);
+              if (!response.ok) {
+                throw new Error('table lookup failed');
+              }
+              const payload = await response.json();
+              this.activeTableNumber = payload?.table?.table_number?.toString() ?? this.activeTableNumber;
+              this.persistCartMetadata();
+              this.refreshQuickAction();
+            } catch (error) {
+              console.warn('Unable to load table metadata', error);
+            }
+          },
+
+          async fetchMenu() {
+            this.isLoading = true;
+            this.errorMessage = '';
+            try {
+              const response = await fetch(`${this.apiBaseUrl}/api/restaurant/${this.restaurantId}/menu`);
+              if (!response.ok) {
+                throw new Error(`Menu request failed with status ${response.status}`);
+              }
+              const payload = await response.json();
+              this.restaurantName = payload?.restaurant?.name ?? 'TableTap Restaurant';
+              this.availableCategories = (payload?.categories ?? []).map((category) => ({
+                ...category,
+                items: (category.items ?? []).map((item) => ({
+                  ...item,
+                  image_url: this.resolveImageUrl(item.image_url),
+                })),
+              }));
+              this.persistCartMetadata();
+              this.refreshQuickAction();
+              if (this.availableCategories.length > 0) {
+                this.setActiveCategory(this.availableCategories[0]);
+              }
+            } catch (error) {
+              console.error('Failed to load menu', error);
+              this.errorMessage = 'Unable to load menu items right now. Please try again soon.';
+            } finally {
+              this.isLoading = false;
+            }
+          },
+          setActiveCategory(category) {
+            this.activeCategoryName = category?.name ?? '';
+            this.activeCategoryDescription = category?.description ?? '';
+          },
+          selectCategory(categoryName) {
+            const category = this.availableCategories.find(
+              (categoryDetails) => categoryDetails.name === categoryName,
+            );
+            if (category) {
+              this.setActiveCategory(category);
+            }
+          },
+          activeCategory() {
+            return this.availableCategories.find(
+              (categoryDetails) => categoryDetails.name === this.activeCategoryName,
+            );
+          },
+          addItemToCart(menuItem) {
+            const existingEntry = this.cartItems.find((entry) => entry.id === menuItem.id);
+            if (existingEntry) {
+              existingEntry.quantity += 1;
+            } else {
+              this.cartItems.push({
+                id: menuItem.id,
+                name: menuItem.name,
+                price: menuItem.price,
+                image_url: menuItem.image_url,
+                quantity: 1,
+              });
+            }
+            this.persistCart();
+          },
+          restoreCartCount() {
+            try {
+              const storedItems = JSON.parse(localStorage.getItem(this.cartStorageKey) ?? '[]');
+              if (Array.isArray(storedItems)) {
+                this.cartItems = storedItems.map((entry) => ({
+                  id: entry.id,
+                  name: entry.name,
+                  price: entry.price,
+                  image_url: entry.image_url,
+                  quantity: entry.quantity ?? 1,
+                }));
+              }
+              const storedMetadata = JSON.parse(localStorage.getItem(this.cartMetadataKey) ?? '{}');
+              if (storedMetadata && typeof storedMetadata === 'object') {
+                if (!this.restaurantId && storedMetadata.restaurantId) {
+                  this.restaurantId = storedMetadata.restaurantId;
+                }
+                if (!this.tableId && storedMetadata.tableId) {
+                  this.tableId = storedMetadata.tableId;
+                }
+                if (storedMetadata.restaurantName) {
+                  this.restaurantName = storedMetadata.restaurantName;
+                }
+                if (storedMetadata.tableNumber) {
+                  this.activeTableNumber = storedMetadata.tableNumber.toString();
+                }
+              }
+              this.cartItemCount = this.cartItems.reduce((sum, entry) => sum + entry.quantity, 0);
+            } catch (error) {
+              console.warn('Unable to restore cart from storage', error);
+              this.cartItems = [];
+              this.cartItemCount = 0;
+            }
+            this.refreshQuickAction();
+          },
+          persistCart() {
+            this.cartItemCount = this.cartItems.reduce((sum, entry) => sum + entry.quantity, 0);
+            localStorage.setItem(this.cartStorageKey, JSON.stringify(this.cartItems));
+            this.persistCartMetadata();
+            this.refreshQuickAction();
+          },
+          persistCartMetadata() {
+            const metadata = {
+              restaurantId: this.restaurantId,
+              restaurantName: this.restaurantName,
+              tableId: this.tableId,
+              tableNumber: this.activeTableNumber,
+            };
+            localStorage.setItem(this.cartMetadataKey, JSON.stringify(metadata));
+          },
+          restoreLastOrder() {
+            try {
+              const storedOrder = JSON.parse(localStorage.getItem(this.lastOrderStorageKey) ?? '{}');
+              if (storedOrder && typeof storedOrder === 'object') {
+                this.lastTrackedOrderId = storedOrder.orderId ?? '';
+                this.lastTrackedOrderStatus = storedOrder.status ?? '';
+                if (!this.restaurantId && storedOrder.restaurantId) {
+                  this.restaurantId = storedOrder.restaurantId;
+                }
+                if (!this.tableId && storedOrder.tableId) {
+                  this.tableId = storedOrder.tableId;
+                }
+                if (storedOrder.tableNumber) {
+                  this.activeTableNumber = storedOrder.tableNumber.toString();
+                }
+              }
+            } catch (error) {
+              console.warn('Unable to restore last order details', error);
+              this.lastTrackedOrderId = '';
+              this.lastTrackedOrderStatus = '';
+            }
+          },
+          refreshQuickAction() {
+            if (this.cartItemCount > 0) {
+              this.quickActionLabel = 'View order';
+              this.quickActionIcon = 'shopping_bag';
+              this.quickActionLink = '/cart.html';
+              return;
+            }
+
+            if (this.lastTrackedOrderId) {
+              if (this.lastTrackedOrderStatus && this.lastTrackedOrderStatus !== 'paid') {
+                const params = new URLSearchParams({ order_id: this.lastTrackedOrderId });
+                if (this.restaurantId) {
+                  params.set('restaurant', this.restaurantId);
+                }
+                if (this.tableId) {
+                  params.set('table', this.tableId);
+                }
+                this.quickActionLabel = 'Track status';
+                this.quickActionIcon = 'sync';
+                this.quickActionLink = `/order-status.html?${params.toString()}`;
+                return;
+              }
+            }
+
+            this.quickActionLabel = '';
+            this.quickActionIcon = 'shopping_bag';
+            this.quickActionLink = '';
+          },
+          async verifyLastOrderStatus() {
+            if (!this.lastTrackedOrderId) {
+              return;
+            }
+            try {
+              const response = await fetch(`${this.apiBaseUrl}/api/orders/${this.lastTrackedOrderId}/status`);
+              if (!response.ok) {
+                if (response.status === 404) {
+                  localStorage.removeItem(this.lastOrderStorageKey);
+                  this.lastTrackedOrderId = '';
+                  this.lastTrackedOrderStatus = '';
+                  this.refreshQuickAction();
+                  return;
+                }
+                throw new Error(`status request failed with ${response.status}`);
+              }
+              const payload = await response.json();
+              const latestStatus = payload?.status ?? '';
+              this.lastTrackedOrderStatus = latestStatus;
+
+              if (latestStatus === 'paid') {
+                localStorage.removeItem(this.lastOrderStorageKey);
+                this.lastTrackedOrderId = '';
+                this.lastTrackedOrderStatus = '';
+              } else {
+                const storedRecord = JSON.parse(localStorage.getItem(this.lastOrderStorageKey) ?? '{}');
+                const updatedRecord = {
+                  ...(storedRecord && typeof storedRecord === 'object' ? storedRecord : {}),
+                  orderId: this.lastTrackedOrderId,
+                  status: latestStatus,
+                  updatedAt: payload?.updated_at ?? storedRecord?.updatedAt ?? null,
+                };
+                localStorage.setItem(this.lastOrderStorageKey, JSON.stringify(updatedRecord));
+              }
+            } catch (error) {
+              console.warn('Unable to verify last order status', error);
+            } finally {
+              this.refreshQuickAction();
+            }
+          },
+          resolveImageUrl(imageUrl) {
+            if (!imageUrl) {
+              return this.defaultItemImageUrl;
+            }
+            if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+              return imageUrl;
+            }
+            return `${this.apiBaseUrl}${imageUrl}`;
+          },
+
+          formatPrice(price) {
+            return `$${Number(price).toFixed(2)}`;
+          },
+        }));
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en" x-data="orderStatusState()" x-init="initialiseStatus()" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TableTap | Order Status</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Work Sans"', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                primary: '#f26c0d',
+                dark: '#221710',
+                light: '#f8f7f5',
+              },
+            },
+            boxShadow: {
+              panel: '0 20px 60px rgba(34, 23, 16, 0.12)',
+            },
+          },
+        },
+      };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <style>
+      body {
+        font-family: 'Work Sans', sans-serif;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-brand-light text-brand-dark">
+    <div class="absolute inset-x-0 top-0 -z-10 h-72 bg-gradient-to-b from-white to-transparent"></div>
+
+    <div class="mx-auto flex min-h-screen max-w-5xl flex-col px-6 pb-24">
+      <header class="flex flex-col gap-4 py-10 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-sm uppercase tracking-widest text-brand-dark/60">Order status</p>
+          <h1 class="mt-2 text-4xl font-semibold" x-text="restaurantName"></h1>
+          <p class="mt-2 text-base text-brand-dark/70">
+            Order <span x-text="orderNumber || '—'"></span> · Table <span x-text="tableNumber || '—'"></span>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-sm text-brand-dark/70">
+          <a
+            :href="menuReturnUrl"
+            class="flex items-center gap-2 rounded-full bg-white px-5 py-2 font-semibold text-brand-dark/80 shadow transition hover:text-brand-primary"
+          >
+            <span class="material-symbols-outlined text-base">arrow_back</span>
+            Back to menu
+          </a>
+          <span
+            class="inline-flex items-center gap-2 rounded-full bg-brand-primary/10 px-4 py-2 text-sm font-semibold text-brand-primary"
+          >
+            <span class="material-symbols-outlined text-base">sync</span>
+            <span x-text="orderStatusLabel"></span>
+          </span>
+        </div>
+      </header>
+
+      <main class="grid flex-1 gap-8 lg:grid-cols-[1.2fr_0.8fr]">
+        <section class="space-y-6">
+          <template x-if="isLoading">
+            <div class="rounded-3xl bg-white p-6 shadow-panel">
+              <p class="text-sm text-brand-dark/70">Loading order status…</p>
+            </div>
+          </template>
+
+          <template x-if="errorMessage">
+            <div class="rounded-3xl bg-red-50 p-6 text-sm text-red-700 shadow-panel" x-text="errorMessage"></div>
+          </template>
+
+          <template x-if="!isLoading && !errorMessage">
+            <div class="space-y-6">
+              <div class="rounded-3xl bg-white p-6 shadow-panel">
+                <h2 class="text-xl font-semibold text-brand-dark">Progress</h2>
+                <div class="mt-6 space-y-4">
+                  <template x-for="stage in statusTimeline" :key="stage.key">
+                    <div class="flex items-start gap-4">
+                      <div
+                        class="mt-0.5 flex h-9 w-9 items-center justify-center rounded-full border-2"
+                        :class="stage.state === 'complete' ? 'border-brand-primary bg-brand-primary text-white' : stage.state === 'current' ? 'border-brand-primary text-brand-primary' : 'border-brand-light text-brand-dark/40'"
+                      >
+                        <span class="material-symbols-outlined text-base" x-show="stage.state === 'complete'">check</span>
+                        <span class="material-symbols-outlined text-base" x-show="stage.state !== 'complete'">radio_button_unchecked</span>
+                      </div>
+                      <div class="flex-1">
+                        <div class="flex items-center justify-between gap-4">
+                          <p class="text-base font-semibold" x-text="stage.label"></p>
+                          <span class="text-xs uppercase tracking-widest" x-text="stage.stateLabel"></span>
+                        </div>
+                        <p class="mt-1 text-sm text-brand-dark/70" x-text="stage.description"></p>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <div class="rounded-3xl bg-white p-6 shadow-panel">
+                <div class="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 class="text-xl font-semibold text-brand-dark">What you ordered</h2>
+                    <p class="mt-1 text-sm text-brand-dark/60">Review every item included in this ticket.</p>
+                  </div>
+                  <span
+                    class="rounded-full bg-brand-primary/10 px-3 py-1 text-xs font-semibold text-brand-primary"
+                    x-show="orderItems.length > 0"
+                    x-text="orderItems.length + (orderItems.length === 1 ? ' item' : ' items')"
+                  ></span>
+                </div>
+                <template x-if="orderItems.length === 0">
+                  <p class="mt-4 text-sm text-brand-dark/60">No items recorded yet. Refresh if you just submitted an order.</p>
+                </template>
+                <template x-if="orderItems.length > 0">
+                  <div class="mt-4 space-y-4">
+                    <template x-for="item in orderItems" :key="item.menu_item_id">
+                      <div class="flex items-start justify-between gap-4">
+                        <div>
+                          <p class="text-base font-semibold" x-text="item.name"></p>
+                          <p class="text-xs text-brand-dark/60" x-text="item.notes" x-show="item.notes"></p>
+                        </div>
+                        <div class="text-right">
+                          <p class="text-sm font-semibold" x-text="item.quantity + ' × ' + formatPrice(item.price)"></p>
+                          <p class="text-xs text-brand-dark/60" x-text="formatPrice(item.quantity * item.price)"></p>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                  <div class="mt-6 flex justify-between border-t border-brand-light pt-4 text-sm font-semibold text-brand-dark">
+                    <span>Total</span>
+                    <span x-text="formatPrice(calculateOrderTotal(orderItems))"></span>
+                  </div>
+                </template>
+              </div>
+
+              <template x-if="addOnOrders.length > 0">
+                <div class="rounded-3xl bg-white p-6 shadow-panel">
+                  <div class="flex items-start justify-between gap-4">
+                    <div>
+                      <h2 class="text-xl font-semibold text-brand-dark">Add-on orders</h2>
+                      <p class="mt-1 text-sm text-brand-dark/60">Items added after the initial order for this table.</p>
+                    </div>
+                    <span class="rounded-full bg-brand-dark/5 px-3 py-1 text-xs font-semibold text-brand-dark/70" x-text="addOnOrders.length + (addOnOrders.length === 1 ? ' order' : ' orders')"></span>
+                  </div>
+
+                  <div class="mt-5 space-y-4">
+                    <template x-for="addOn in addOnOrders" :key="addOn.order_id">
+                      <article class="rounded-2xl border border-brand-light p-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p class="text-sm font-semibold text-brand-dark">Order <span x-text="addOn.order_number"></span></p>
+                            <span class="inline-flex items-center gap-1 rounded-full bg-brand-primary/10 px-3 py-1 text-xs font-semibold text-brand-primary">
+                              <span class="material-symbols-outlined text-sm">add_circle</span>
+                              Add-on order
+                            </span>
+                          </div>
+                          <span class="inline-flex items-center gap-1 rounded-full bg-brand-dark/5 px-3 py-1 text-xs font-semibold text-brand-dark/70">
+                            <span class="material-symbols-outlined text-sm">sync</span>
+                            <span x-text="formatStatusLabel(addOn.status)"></span>
+                          </span>
+                        </div>
+
+                        <ul class="mt-4 space-y-2 text-sm text-brand-dark/70">
+                          <template x-for="item in addOn.items" :key="item.menu_item_id + '-addon'">
+                            <li class="flex items-start justify-between gap-3">
+                              <div>
+                                <span class="font-medium" x-text="item.quantity + ' × ' + (item.name || 'Menu item')"></span>
+                                <span class="block text-xs text-brand-dark/50" x-show="item.notes" x-text="item.notes"></span>
+                              </div>
+                              <span class="text-sm font-semibold" x-text="formatPrice(item.quantity * item.price)"></span>
+                            </li>
+                          </template>
+                        </ul>
+
+                        <div class="mt-4 flex justify-between border-t border-brand-light pt-3 text-xs text-brand-dark/60">
+                          <span>Placed</span>
+                          <span x-text="formatTimestamp(addOn.created_at)"></span>
+                        </div>
+                      </article>
+                    </template>
+                  </div>
+                </div>
+              </template>
+
+              <template x-if="allowPaidAcknowledgement">
+                <div class="rounded-3xl bg-white p-6 shadow-panel">
+                  <h2 class="text-xl font-semibold text-brand-dark">Ready to settle?</h2>
+                  <p class="mt-2 text-sm text-brand-dark/70">
+                    After paying at the counter, tap the button so we can reset this table for the next guests.
+                  </p>
+                  <button
+                    type="button"
+                    class="mt-5 inline-flex items-center gap-2 rounded-full bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow transition hover:brightness-105"
+                    :disabled="isAcknowledgingPayment"
+                    :class="{ 'opacity-60 cursor-not-allowed': isAcknowledgingPayment }"
+                    @click="acknowledgePaidAtCounter"
+                  >
+                    <span class="material-symbols-outlined text-base">payments</span>
+                    Paid at the counter
+                  </button>
+                </div>
+              </template>
+
+              <template x-if="hasAcknowledgedPayment && acknowledgementMessage">
+                <div class="rounded-3xl bg-green-50 p-6 text-sm text-green-800 shadow-panel">
+                  <div class="flex items-start gap-3">
+                    <span class="material-symbols-outlined text-xl">task_alt</span>
+                    <div>
+                      <p class="text-base font-semibold">Payment acknowledged</p>
+                      <p class="mt-1" x-text="acknowledgementMessage"></p>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </template>
+        </section>
+
+        <aside class="space-y-6">
+          <div class="rounded-3xl bg-white p-6 shadow-panel">
+            <h2 class="text-xl font-semibold text-brand-dark">Order details</h2>
+            <dl class="mt-4 space-y-3 text-sm text-brand-dark/70">
+              <div class="flex justify-between">
+                <dt>Status</dt>
+                <dd class="font-semibold text-brand-primary" x-text="orderStatusLabel"></dd>
+              </div>
+              <div class="flex justify-between">
+                <dt>Order number</dt>
+                <dd x-text="orderNumber || '—'"></dd>
+              </div>
+              <div class="flex justify-between">
+                <dt>Table</dt>
+                <dd x-text="tableNumber || '—'"></dd>
+              </div>
+              <div class="flex justify-between">
+                <dt>Created</dt>
+                <dd x-text="formatTimestamp(createdAt)"></dd>
+              </div>
+              <div class="flex justify-between">
+                <dt>Last updated</dt>
+                <dd x-text="formatTimestamp(updatedAt)"></dd>
+              </div>
+            </dl>
+            <p class="mt-6 text-xs text-brand-dark/50">
+              This page refreshes every 5 seconds while the order is in progress.
+            </p>
+          </div>
+          <div class="rounded-3xl bg-white p-6 text-sm text-brand-dark/70 shadow-panel">
+            <h3 class="text-base font-semibold text-brand-dark">Need a hand?</h3>
+            <p class="mt-2">
+              Stay on this screen to watch the status change. When the order is marked as “Ready”, staff will
+              deliver it shortly.
+            </p>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script>
+      const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:8000' : '';
+
+      function orderStatusState() {
+        return {
+          orderId: '',
+          orderNumber: '',
+          orderStatus: '',
+          orderStatusLabel: 'Pending',
+          tableNumber: '',
+          restaurantId: '',
+          restaurantName: 'TableTap Restaurant',
+          tableId: '',
+          createdAt: '',
+          updatedAt: '',
+          isLoading: false,
+          errorMessage: '',
+          pollTimerId: null,
+          pollingIntervalMs: 5000,
+          menuReturnUrl: '/menu.html',
+          cartStorageKey: 'tabletap_active_cart',
+          cartMetadataKey: 'tabletap_cart_metadata',
+          lastOrderStorageKey: 'tabletap_last_order',
+          statusSequence: ['pending', 'preparing', 'ready', 'delivered'],
+          statusTimeline: [
+            {
+              key: 'pending',
+              label: 'Pending',
+              description: 'Order received by the kitchen.',
+              state: 'upcoming',
+              stateLabel: 'Awaiting',
+            },
+            {
+              key: 'preparing',
+              label: 'Preparing',
+              description: 'Chefs are working on your dishes.',
+              state: 'upcoming',
+              stateLabel: 'Awaiting',
+            },
+            {
+              key: 'ready',
+              label: 'Ready',
+              description: 'Order is ready to be served.',
+              state: 'upcoming',
+              stateLabel: 'Awaiting',
+            },
+            {
+              key: 'delivered',
+              label: 'Delivered',
+              description: 'Order has been delivered to the table.',
+              state: 'upcoming',
+              stateLabel: 'Awaiting',
+            },
+          ],
+          orderItems: [],
+          tableOrders: [],
+          addOnOrders: [],
+          hasAcknowledgedPayment: false,
+          acknowledgementMessage: '',
+          allOrdersDelivered: false,
+          allowPaidAcknowledgement: false,
+          isAcknowledgingPayment: false,
+          paidAcknowledgementStorageKey: 'tabletap_paid_acknowledgements',
+
+          initialiseStatus() {
+            this.loadFromQueryOrStorage();
+            if (!this.orderId) {
+              this.errorMessage = 'No order to track. Please submit an order first.';
+              return;
+            }
+            this.fetchStatus(true);
+            this.startPolling();
+            window.addEventListener('beforeunload', () => this.stopPolling());
+          },
+
+          loadFromQueryOrStorage() {
+            const params = new URLSearchParams(window.location.search);
+            const paramOrderId = params.get('order_id');
+            if (paramOrderId) {
+              this.orderId = paramOrderId;
+            }
+
+            const storedOrder = JSON.parse(localStorage.getItem(this.lastOrderStorageKey) ?? '{}');
+            if (!this.orderId && storedOrder?.orderId) {
+              this.orderId = storedOrder.orderId;
+            }
+            if (storedOrder && typeof storedOrder === 'object') {
+              this.orderNumber = storedOrder.orderNumber ?? this.orderNumber;
+              this.restaurantId = storedOrder.restaurantId ?? this.restaurantId;
+              this.restaurantName = storedOrder.restaurantName ?? this.restaurantName;
+              this.tableId = storedOrder.tableId ?? this.tableId;
+              this.tableNumber = storedOrder.tableNumber ?? this.tableNumber;
+            }
+
+            const metadata = JSON.parse(localStorage.getItem(this.cartMetadataKey) ?? '{}');
+            if (metadata && typeof metadata === 'object') {
+              this.restaurantId = metadata.restaurantId ?? this.restaurantId;
+              this.restaurantName = metadata.restaurantName ?? this.restaurantName;
+              this.tableId = metadata.tableId ?? this.tableId;
+              this.tableNumber = metadata.tableNumber ?? this.tableNumber;
+            }
+
+            this.updateMenuReturnUrl();
+            if (this.orderId) {
+              this.loadAcknowledgementState();
+            }
+          },
+
+          startPolling() {
+            this.stopPolling();
+            this.pollTimerId = setInterval(() => {
+              this.fetchStatus();
+            }, this.pollingIntervalMs);
+          },
+
+          stopPolling() {
+            if (this.pollTimerId) {
+              clearInterval(this.pollTimerId);
+              this.pollTimerId = null;
+            }
+          },
+
+          async fetchStatus(initial = false) {
+            if (!this.orderId) {
+              return;
+            }
+
+            if (initial) {
+              this.isLoading = true;
+            }
+
+            try {
+              const response = await fetch(`${API_BASE_URL}/api/orders/${this.orderId}/status`);
+              if (!response.ok) {
+                throw new Error(`Status request failed with status ${response.status}`);
+              }
+
+              const payload = await response.json();
+              this.orderStatus = payload?.status ?? this.orderStatus;
+              this.orderNumber = payload?.order_number?.toString() ?? this.orderNumber;
+              this.tableNumber = payload?.table_number?.toString() ?? this.tableNumber;
+              this.createdAt = payload?.created_at ?? this.createdAt;
+              this.updatedAt = payload?.updated_at ?? payload?.created_at ?? this.updatedAt;
+              this.orderItems = Array.isArray(payload?.items) ? payload.items : [];
+
+              const tableOrdersPayload = Array.isArray(payload?.table_orders) ? payload.table_orders : [];
+              this.tableOrders = tableOrdersPayload;
+              this.addOnOrders = tableOrdersPayload.filter((order) => !order.is_current);
+              this.allOrdersDelivered = tableOrdersPayload.length > 0 && tableOrdersPayload.every((order) => order.status === 'delivered');
+              this.allowPaidAcknowledgement = this.allOrdersDelivered && this.orderStatus !== 'paid' && !this.hasAcknowledgedPayment;
+
+              this.orderStatusLabel = this.formatStatusLabel(this.orderStatus);
+              this.updateTimelineStates(this.orderStatus);
+
+              if (this.orderStatus === 'paid') {
+                if (!this.hasAcknowledgedPayment) {
+                  this.hasAcknowledgedPayment = true;
+                  this.acknowledgementMessage = 'Please pay at the counter. Thank you for dining with us!';
+                  this.clearCustomerStorage();
+                }
+                this.allowPaidAcknowledgement = false;
+                this.removeAcknowledgementState();
+                this.stopPolling();
+              } else if (!this.hasAcknowledgedPayment) {
+                this.persistLastOrderRecord();
+              }
+
+              this.errorMessage = '';
+            } catch (error) {
+              console.error('Unable to fetch order status', error);
+              this.errorMessage = 'Unable to reach the server right now. We will retry automatically.';
+            } finally {
+              this.isLoading = false;
+            }
+          },
+
+          updateTimelineStates(currentStatus) {
+            if (currentStatus === 'paid') {
+              this.statusTimeline = this.statusTimeline.map((stage) => ({ ...stage, state: 'complete', stateLabel: 'Complete' }));
+              return;
+            }
+
+            const currentIndex = this.statusSequence.indexOf(currentStatus);
+            if (currentIndex === -1) {
+              this.statusTimeline = this.statusTimeline.map((stage) => ({ ...stage, state: 'upcoming', stateLabel: 'Awaiting' }));
+              return;
+            }
+
+            this.statusTimeline = this.statusTimeline.map((stage, index) => {
+              if (index < currentIndex) {
+                return { ...stage, state: 'complete', stateLabel: 'Complete' };
+              }
+              if (index === currentIndex) {
+                return { ...stage, state: 'current', stateLabel: 'In progress' };
+              }
+              return { ...stage, state: 'upcoming', stateLabel: 'Awaiting' };
+            });
+          },
+
+          updateMenuReturnUrl() {
+            if (this.restaurantId) {
+              const params = new URLSearchParams({ restaurant: this.restaurantId });
+              if (this.tableId) {
+                params.set('table', this.tableId);
+              }
+              this.menuReturnUrl = `/menu.html?${params.toString()}`;
+            }
+          },
+
+          persistLastOrderRecord() {
+            if (this.hasAcknowledgedPayment) {
+              return;
+            }
+            const record = {
+              orderId: this.orderId,
+              orderNumber: this.orderNumber,
+              status: this.orderStatus,
+              restaurantId: this.restaurantId,
+              restaurantName: this.restaurantName,
+              tableId: this.tableId ?? '',
+              tableNumber: this.tableNumber ?? '',
+              updatedAt: this.updatedAt,
+            };
+            localStorage.setItem(this.lastOrderStorageKey, JSON.stringify(record));
+          },
+
+          acknowledgePaidAtCounter() {
+            if (this.isAcknowledgingPayment) {
+              return;
+            }
+            this.isAcknowledgingPayment = true;
+            this.hasAcknowledgedPayment = true;
+            this.allowPaidAcknowledgement = false;
+            this.acknowledgementMessage = 'Please pay at the counter. Thank you for dining with us!';
+            this.clearCustomerStorage();
+            this.persistAcknowledgementState();
+            window.setTimeout(() => {
+              this.isAcknowledgingPayment = false;
+            }, 100);
+          },
+
+          clearCustomerStorage() {
+            localStorage.removeItem(this.lastOrderStorageKey);
+            localStorage.removeItem(this.cartStorageKey);
+          },
+
+          loadAcknowledgementState() {
+            const acknowledgementMap = this.readAcknowledgementMap();
+            const acknowledgement = acknowledgementMap[this.orderId];
+            if (!acknowledgement) {
+              return;
+            }
+            this.hasAcknowledgedPayment = true;
+            this.acknowledgementMessage = acknowledgement.message ?? 'Please pay at the counter. Thank you for dining with us!';
+            this.allowPaidAcknowledgement = false;
+          },
+
+          persistAcknowledgementState() {
+            if (!this.orderId) {
+              return;
+            }
+            const acknowledgementMap = this.readAcknowledgementMap();
+            acknowledgementMap[this.orderId] = {
+              acknowledgedAt: new Date().toISOString(),
+              message: this.acknowledgementMessage,
+            };
+            localStorage.setItem(this.paidAcknowledgementStorageKey, JSON.stringify(acknowledgementMap));
+          },
+
+          removeAcknowledgementState() {
+            if (!this.orderId) {
+              return;
+            }
+            const acknowledgementMap = this.readAcknowledgementMap();
+            if (acknowledgementMap[this.orderId]) {
+              delete acknowledgementMap[this.orderId];
+              localStorage.setItem(this.paidAcknowledgementStorageKey, JSON.stringify(acknowledgementMap));
+            }
+          },
+
+          readAcknowledgementMap() {
+            try {
+              const rawValue = localStorage.getItem(this.paidAcknowledgementStorageKey) ?? '{}';
+              const parsed = JSON.parse(rawValue);
+              return typeof parsed === 'object' && parsed !== null ? parsed : {};
+            } catch (error) {
+              console.warn('Unable to read paid acknowledgement cache', error);
+              return {};
+            }
+          },
+
+          formatStatusLabel(status) {
+            switch (status) {
+              case 'preparing':
+                return 'Preparing';
+              case 'ready':
+                return 'Ready';
+              case 'delivered':
+                return 'Delivered';
+              case 'paid':
+                return 'Paid';
+              case 'pending':
+              default:
+                return 'Pending';
+            }
+          },
+
+          formatTimestamp(timestamp) {
+            if (!timestamp) {
+              return '—';
+            }
+            const date = new Date(timestamp);
+            if (Number.isNaN(date.getTime())) {
+              return '—';
+            }
+            return date.toLocaleString();
+          },
+
+          formatPrice(amount) {
+            const value = Number(amount) || 0;
+            return `$${value.toFixed(2)}`;
+          },
+
+          calculateOrderTotal(items) {
+            return items.reduce((total, item) => total + (Number(item.price) || 0) * (item.quantity || 0), 0);
+          },
+        };
+      }
+    </script>
+  </body>
+</html>
