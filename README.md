@@ -15,7 +15,7 @@ TableTap is a full-stack restaurant ordering platform. Owners manage menus, trac
 - Docker Desktop 4.x (optional but recommended for the all-in-one stack)
 - PostgreSQL 16 (only required if you do **not** use Docker Compose)
 
-All required environment variables are already committed in `.env` and `backend/.env` for academic demonstration. No additional setup is needed before running the project.
+Copy `.env.example` and `backend/.env.example` to local `.env` files, then supply your own credentials. Environment files are intentionally excluded from version control.
 
 ## Local Development (without Docker)
 
@@ -26,7 +26,7 @@ All required environment variables are already committed in `.env` and `backend/
    source .venv/bin/activate
    pip install -r requirements.txt
    ```
-2. Start PostgreSQL (via `brew services`, Docker, or another method) so it listens on `localhost:5432` with the committed credentials (username `postgres`, password `password`).
+2. Start PostgreSQL (via `brew services`, Docker, or another method) so it listens on `localhost:5432` using credentials you configure locally.
 3. Initialize the schema and seed data (optional but helpful for demos):
    ```bash
    python init_db.py
@@ -42,7 +42,7 @@ All required environment variables are already committed in `.env` and `backend/
    ```
 6. Visit `http://localhost:3000` for owner/customer flows.
 
-> **Important:** The committed Google OAuth client now targets the production domain `https://your-domain.example`. If you need Google sign-in locally, register your own OAuth credentials and update the environment variables listed later in this README.
+> **Important:** Register your own Google OAuth client for local development and configure its client ID, secret, and redirect URI in your local environment files.
 
 ## Local Development (Docker Compose)
 
@@ -53,7 +53,7 @@ All required environment variables are already committed in `.env` and `backend/
    This launches PostgreSQL, the FastAPI backend, and the Nginx-hosted frontend. Database migrations and seed scripts from `database/` run automatically on first boot.
 2. Navigate to `http://localhost:3000` to exercise the full stack. The backend is accessible at `http://localhost:8000`.
 
-> **Important:** Live Google OAuth credentials are pinned to `https://your-domain.example`. Local sign-in will fail unless you supply your own client ID, secret, and redirect URI.
+> **Important:** Google OAuth requires credentials registered for the domain where you deploy the application.
 
 ## Cloud Deployment (Google Cloud)
 
@@ -82,7 +82,7 @@ The production stack runs on Google Kubernetes Engine. To deploy it in your own 
 
 ### Google OAuth in the cloud
 
-The committed `.env` files include the OAuth client used for the live domain. If you deploy on a different domain you must register a new client and update the following variables in both `.env` and `backend/.env`:
+Create local `.env` files from the provided examples, register an OAuth client for your deployment domain, and configure:
 
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
@@ -101,7 +101,7 @@ pytest
 ## Troubleshooting
 
 - **`psycopg.OperationalError: role "postgres" does not exist`**: Create the PostgreSQL role/database with `createuser postgres --superuser` and `createdb tabletap --owner=postgres`, or run the stack through Docker Compose so the container handles it automatically.
-- **Google OAuth redirect mismatch**: For local development, create your own credentials and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and `FRONTEND_BASE_URL`. The committed credentials only work on the production domain.
+- **Google OAuth redirect mismatch**: Confirm `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and `FRONTEND_BASE_URL` match the credentials and domain registered for your deployment.
 - **Docker Compose cannot find `.env`**: Verify the file lives at the repository root or supply `docker compose --env-file path/to/file up`.
 
 ## License
